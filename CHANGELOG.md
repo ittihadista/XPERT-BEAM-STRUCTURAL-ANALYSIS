@@ -4,6 +4,15 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.1] - 2026-12-17
+### Application Icon & About Dialog Logo Update
+- **Icon & Logo Assets (`app_icon.ico`, `app_logo.png`)**: Generated a cropped, centered multi-size Windows icon (`16, 24, 32, 48, 64, 128, 256`) and `256x256` RGBA logo from `icon_source.png` using LANCZOS resampling.
+- **PyInstaller-Safe Asset Loading (`engine.py`, `main.py`, `dialogs.py`)**:
+  - Added `resource_path()` in `engine.py` supporting both dev mode and PyInstaller `_MEIPASS` bundles.
+  - Wired `app_icon.ico` to `StructuralAppUI` and `QApplication.setWindowIcon()` (with `create_structural_icon()` fallback).
+  - Displayed `app_logo.png` (`88x88`, `KeepAspectRatio`, `SmoothTransformation`) in `AboutDialog` above `Xpert Beam Analysis`.
+- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`)**: Bundled `app_icon.ico` and `app_logo.png` in `datas`, set `SetupIconFile=app_icon.ico`, bumped `APP_VERSION` and installer version to `1.0.1`, and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.1_Setup.exe`.
+
 ## [v1.0.0] - 2026-12-17
 ### Official Stable Release
 - **Version Promotion (`engine.py`, `dialogs.py`, `main.py`)**: Promoted `APP_VERSION` to `"1.0.0"` and removed all `(Beta)` and `(Pre-release)` labels from main window titles, dialog titles, `AboutDialog`, and calculation report headers.

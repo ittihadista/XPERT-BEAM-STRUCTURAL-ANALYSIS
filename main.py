@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import (
     QAction, QKeySequence, QPainter, QGuiApplication, QColor,
-    QFont, QPixmap, QPageSize, QPageLayout, QPalette
+    QFont, QIcon, QPixmap, QPageSize, QPageLayout, QPalette
 )
 from PyQt6.QtCore import Qt, QStandardPaths, QSize, QSettings
 from PyQt6.QtPrintSupport import QPrinter, QPrintPreviewDialog
@@ -25,7 +25,7 @@ matplotlib.use('QtAgg')
 
 from engine import (
     APP_NAME, APP_TAG, LOAD_PALETTE,
-    assign_point_load_numbers,
+    assign_point_load_numbers, resource_path,
     solve_continuous_beam, generate_calculation_report
 )
 from canvas import MplCanvas
@@ -41,7 +41,9 @@ class StructuralAppUI(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
-        self._app_icon = create_structural_icon()
+        icon_file = resource_path("app_icon.ico")
+        loaded_icon = QIcon(icon_file) if os.path.isfile(icon_file) else QIcon()
+        self._app_icon = loaded_icon if not loaded_icon.isNull() else create_structural_icon()
         self.setWindowIcon(self._app_icon)
         QApplication.setWindowIcon(self._app_icon)
 

@@ -1,13 +1,14 @@
 ; ---------------- Xpert Beam Analysis - Windows Installer ----------------
 [Setup]
 AppName=Xpert Beam Analysis
-AppVerName=Xpert Beam Analysis 1.0.0
-AppVersion=1.0.0
+AppVerName=Xpert Beam Analysis 1.0.1
+AppVersion=1.0.1
 AppPublisher=YOUSEF MOHAMMED KESHLAF
 DefaultDirName={autopf}\XpertBeam
 DefaultGroupName=Xpert Beam Analysis
 OutputDir=Output
-OutputBaseFilename=XpertBeam_v1.0.0_Setup
+OutputBaseFilename=XpertBeam_v1.0.1_Setup
+SetupIconFile=app_icon.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern

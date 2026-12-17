@@ -1,8 +1,16 @@
+import os
+import sys
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_TAG = ""
+
+
+def resource_path(filename):
+    """Resolve asset path cleanly in both dev mode and PyInstaller _MEIPASS bundles."""
+    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, filename)
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
 LOAD_PALETTE = [

@@ -1,4 +1,5 @@
 import copy
+import os
 import numpy as np
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -8,7 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon
 from PyQt6.QtCore import Qt, QPoint, QByteArray
 
-from engine import APP_NAME, APP_VERSION, APP_TAG
+from engine import APP_NAME, APP_VERSION, APP_TAG, resource_path
 
 
 def get_professional_icon(icon_type, color="#003366"):
@@ -315,8 +316,19 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"About {APP_NAME}")
-        self.setFixedSize(520, 500)
+        self.setFixedSize(520, 565)
         layout = QVBoxLayout(self)
+
+        logo_path = resource_path("app_logo.png")
+        if os.path.isfile(logo_path):
+            logo_pm = QPixmap(logo_path)
+            if not logo_pm.isNull():
+                logo_lbl = QLabel()
+                logo_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                logo_lbl.setPixmap(
+                    logo_pm.scaled(88, 88, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                )
+                layout.addWidget(logo_lbl)
 
         title_lbl = QLabel(APP_NAME)
         title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
