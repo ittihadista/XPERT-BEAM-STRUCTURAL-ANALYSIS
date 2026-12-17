@@ -331,6 +331,7 @@ class MplCanvas(FigureCanvas):
 
         case_palette = ['#2e7d32', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457', '#4e342e', '#1565c0', '#827717']
         case_curves = analysis_results.get('case_curves', [])
+        env_display_mode = self.load_settings.get('envelope_display_mode', 'max_only')
 
         if len(x_shear_full) > 0:
             if is_envelope:
@@ -343,12 +344,17 @@ class MplCanvas(FigureCanvas):
                 if sfd_hatch_enabled:
                     self.draw_custom_hatch(self.axes_shear, x_shear_full, v_pos, sfd_hex, sfd_hatch_spacing)
                     self.draw_custom_hatch(self.axes_shear, x_shear_full, v_neg, sfd_hex, sfd_hatch_spacing)
-                for idx_c, cc in enumerate(case_curves):
-                    c_col = case_palette[idx_c % len(case_palette)]
-                    self.axes_shear.plot(x_shear_full, cc['v'], color=c_col, lw=0.9, alpha=0.75, zorder=3)
-                self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0, zorder=4)
-                self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0, zorder=4)
-                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0, zorder=4)
+                if env_display_mode == 'all_cases':
+                    for idx_c, cc in enumerate(case_curves):
+                        c_col = case_palette[idx_c % len(case_palette)]
+                        self.axes_shear.plot(x_shear_full, cc['v'], color=c_col, lw=0.9, alpha=0.75, zorder=3)
+                    self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0, zorder=4)
+                else:
+                    self.axes_shear.plot(x_shear_full, v_pos, color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_neg, color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_neg[0], v_neg[-1]], [v_pos[0], v_pos[-1]], color=sfd_hex, lw=2.0, zorder=4)
                 for x_p in support_x:
                     idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
                     idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
@@ -402,12 +408,17 @@ class MplCanvas(FigureCanvas):
                 if bmd_hatch_enabled:
                     self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_hog, bmd_hex, bmd_hatch_spacing)
                     self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_sag, bmd_hex, bmd_hatch_spacing)
-                for idx_c, cc in enumerate(case_curves):
-                    c_col = case_palette[idx_c % len(case_palette)]
-                    self.axes_moment.plot(x_moment_full, -np.array(cc['m']), color=c_col, lw=0.9, alpha=0.75, zorder=3)
-                self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0, zorder=4)
-                self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0, zorder=4)
-                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0, zorder=4)
+                if env_display_mode == 'all_cases':
+                    for idx_c, cc in enumerate(case_curves):
+                        c_col = case_palette[idx_c % len(case_palette)]
+                        self.axes_moment.plot(x_moment_full, -np.array(cc['m']), color=c_col, lw=0.9, alpha=0.75, zorder=3)
+                    self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0, zorder=4)
+                else:
+                    self.axes_moment.plot(x_moment_full, plot_hog, color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_sag, color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_sag[0], plot_sag[-1]], [plot_hog[0], plot_hog[-1]], color=bmd_hex, lw=2.0, zorder=4)
 
                 for i, x_supp in enumerate(support_x):
                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))

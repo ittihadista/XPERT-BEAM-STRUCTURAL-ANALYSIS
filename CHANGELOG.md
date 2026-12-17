@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.2] - 2026-12-17
+### Envelope Display Mode Toggle
+- **Preferences (`dialogs.py`, `main.py`)**: Added **Envelope Display Mode** selector (`Outer Envelope Only (Max Values)` default `'max_only'` vs. `Show All Load Cases + Envelope` `'all_cases'`) in `SettingsDialog`, enabled only when both **Service Loads** and **Enable Envelope Analysis** are active, and persisted in `.xpt` project files.
+- **Clean Max Envelope Rendering (`canvas.py`)**:
+  - In `'max_only'` mode, plots only the outer governing SFD (`v_pos`/`v_neg`) and BMD (`plot_hog`/`plot_sag`) boundaries (`lw=2.0`) with full-area fill and optional hatch to `y = 0`, omitting individual `case_curves` and non-governing inner lines.
+  - In `'all_cases'` mode, retains the multi-color individual pattern curves alongside the outer governing envelope.
+- Bumped `APP_VERSION` in `engine.py` to `1.3.2`.
+
 ## [v1.3.1] - 2026-12-17
 ### Envelope Visual Polish & Distributed Load Framing
 - **Individual Case Curves (`engine.py`, `canvas.py`)**: Stored `case_curves` in `solve_envelope_beam()` and plotted each load pattern case in a distinct color (`lw=0.9, alpha=0.75, zorder=3`) underneath the crisp governing outer envelope (`lw=2.0, zorder=4`).

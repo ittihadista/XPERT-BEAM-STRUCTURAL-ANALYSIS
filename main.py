@@ -55,7 +55,8 @@ class StructuralAppUI(QMainWindow):
             'mode': 'factored',
             'gamma_D': 1.4,
             'gamma_L': 1.7,
-            'envelope_enabled': False
+            'envelope_enabled': False,
+            'envelope_display_mode': 'max_only'
         }
         self.analysis_results = {
             'solved': False, 'reactions': {},
@@ -585,6 +586,7 @@ class StructuralAppUI(QMainWindow):
                         'gamma_D': float(loaded_ls.get('gamma_D', 1.4)),
                         'gamma_L': float(loaded_ls.get('gamma_L', 1.7)),
                         'envelope_enabled': bool(loaded_ls.get('envelope_enabled', False)) if loaded_ls.get('mode', 'factored') == 'service' else False,
+                        'envelope_display_mode': loaded_ls.get('envelope_display_mode', 'max_only'),
                     }
                     if 'section_properties' in data:
                         sp = data['section_properties']

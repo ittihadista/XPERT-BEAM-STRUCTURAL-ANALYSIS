@@ -453,10 +453,23 @@ class SettingsDialog(QDialog):
         self.chk_envelope = QCheckBox("Enable Envelope Analysis (Live Load Patterning)")
         self.chk_envelope.setChecked(bool(load_settings.get('envelope_enabled', False)))
         load_v.addWidget(self.chk_envelope)
+
+        env_mode_row = QHBoxLayout()
+        self.lbl_env_display = QLabel("Envelope Display Mode:")
+        self.cmb_env_display = QComboBox()
+        self.cmb_env_display.addItem("Outer Envelope Only (Max Values)", "max_only")
+        self.cmb_env_display.addItem("Show All Load Cases + Envelope", "all_cases")
+        cur_disp = load_settings.get('envelope_display_mode', 'max_only')
+        idx_disp = self.cmb_env_display.findData(cur_disp)
+        self.cmb_env_display.setCurrentIndex(idx_disp if idx_disp >= 0 else 0)
+        env_mode_row.addWidget(self.lbl_env_display)
+        env_mode_row.addWidget(self.cmb_env_display, 1)
+        load_v.addLayout(env_mode_row)
         layout.addWidget(load_group)
 
         self.rb_service.toggled.connect(self._sync_load_mode_controls)
         self.rb_factored.toggled.connect(self._sync_load_mode_controls)
+        self.chk_envelope.toggled.connect(self._sync_load_mode_controls)
         self._sync_load_mode_controls()
 
         btn_layout = QHBoxLayout()
@@ -481,6 +494,9 @@ class SettingsDialog(QDialog):
             self.chk_envelope.setToolTip("Envelope analysis requires separated Dead & Live service loads.")
         else:
             self.chk_envelope.setToolTip("Analyze patterned live load combinations alongside dead loads.")
+        env_active = is_service and self.chk_envelope.isChecked()
+        self.lbl_env_display.setEnabled(env_active)
+        self.cmb_env_display.setEnabled(env_active)
 
     def browse_directory(self):
         dir_path = QFileDialog.getExistingDirectory(self, "Select Default Save Directory", self.dir_input.text())
@@ -497,6 +513,7 @@ class SettingsDialog(QDialog):
             'gamma_D': float(self.spin_gamma_d.value()),
             'gamma_L': float(self.spin_gamma_l.value()),
             'envelope_enabled': bool(self.chk_envelope.isChecked()) if is_service else False,
+            'envelope_display_mode': self.cmb_env_display.currentData() or 'max_only',
         }
 
 

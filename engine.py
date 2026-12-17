@@ -1,7 +1,7 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 APP_TAG = "Beta"
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
