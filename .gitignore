@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# PyInstaller / Build / Distribution artifacts
+build/
+dist/
+Output/
+XpertBeam/
+*.exe
+*.zip
+*.msi
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# User project files / local exports
+*.xba
+*.pdf
