@@ -1,0 +1,302 @@
+﻿commit a54129e420ee065ee3716da0d26c728c148fbd5e
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 16:23:01 2026 +0200
+
+    v1.0.0: Official release (remove Beta/Pre-release labels, remove email underline, update packaging)
+
+diff --git a/.gitignore b/.gitignore
+index e7ca117..06b9229 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -12,6 +12,7 @@ env/
+ 
+ # PyInstaller / Build / Distribution artifacts
+ build/
++build_tmp/
+ dist/
+ Output/
+ XpertBeam/
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b5db833..98036b5 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,12 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.0.0] - 2026-12-17
++### Official Stable Release
++- **Version Promotion (`engine.py`, `dialogs.py`, `main.py`)**: Promoted `APP_VERSION` to `"1.0.0"` and removed all `(Beta)` and `(Pre-release)` labels from main window titles, dialog titles, `AboutDialog`, and calculation report headers.
++- **About Dialog Email Polish (`dialogs.py`)**: Rendered `Alittihad_EC@outlook.com` as clean styled text (`#003366`) without underline so the underscore (`_`) is clearly visible.
++- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`, `.gitignore`)**: Updated `XpertBeam.spec` with modular hidden imports and `app_icon.ico`, updated `setup.iss` to build `XpertBeam_v1.0.0_Setup.exe` from `dist\XpertBeam`, and added `build_tmp/` to `.gitignore`.
++
+ ## [v1.4.1] - 2026-12-17
+ ### Paired D/L Point Loads, UI Clipping Polish & Low-Res Verification
+ - **Paired Point Loads (`engine.py`, `canvas.py`, `main.py`)**:
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index 908e633..ea97aaf 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.4.1"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+ 
+ ---
+ 
+@@ -14,10 +14,10 @@ XPERT BEAM STRUCTURAL ANALYSIS/
+ ├── engine.py              # Pure structural analysis engine (factoring, Slope-Deflection solver, report generator)
+ ├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
+ ├── dialogs.py             # PyQt6 dialogs (Settings/Preferences, Properties, Display, Report, Print, About) & SVG icons
+-├── setup.iss              # Inno Setup installer script
+-├── XpertBeam.spec         # PyInstaller build specification
+-├── XBAnalysis.spec        # PyInstaller build specification (alt)
+-├── XBAnalysis_Beta.spec   # PyInstaller build specification (beta)
++├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.0_Setup.exe)
++├── XpertBeam.spec         # Active PyInstaller build specification (outputs dist\XpertBeam\XpertBeam.exe)
++├── XBAnalysis.spec        # Obsolete legacy PyInstaller spec (kept for reference)
++├── XBAnalysis_Beta.spec   # Obsolete beta PyInstaller spec (kept for reference)
+ ├── PROJECT_CONTEXT.md     # Architecture, conventions, and agent workflow rules
+ ├── CHANGELOG.md           # Sequential release history
+ ├── .gitignore             # Ignores __pycache__, venv, build/dist/Output, binaries
+diff --git a/XpertBeam.spec b/XpertBeam.spec
+index f580dc6..12e062e 100644
+--- a/XpertBeam.spec
++++ b/XpertBeam.spec
+@@ -3,14 +3,14 @@ from PyInstaller.utils.hooks import collect_data_files
+ from PyInstaller.utils.hooks import collect_submodules
+ 
+ datas = []
+-hiddenimports = []
++hiddenimports = ['engine', 'canvas', 'dialogs', 'PyQt6.QtSvg', 'PyQt6.QtPrintSupport', 'matplotlib.backends.backend_qtagg']
+ datas += collect_data_files('matplotlib')
+ hiddenimports += collect_submodules('numpy')
+ 
+ 
+ a = Analysis(
+     ['main.py'],
+-    pathex=[],
++    pathex=['.'],
+     binaries=[],
+     datas=datas,
+     hiddenimports=hiddenimports,
+@@ -39,6 +39,7 @@ exe = EXE(
+     target_arch=None,
+     codesign_identity=None,
+     entitlements_file=None,
++    icon='app_icon.ico',
+ )
+ coll = COLLECT(
+     exe,
+diff --git a/dialogs.py b/dialogs.py
+index efae818..1694963 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -79,7 +79,7 @@ def center_on_primary_screen(widget):
+ class DisplaySettingsDialog(QDialog):
+     def __init__(self, current_settings, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Display & Graphics Preferences")
++        self.setWindowTitle(f"{APP_NAME} - Display & Graphics Preferences")
+         self.setGeometry(200, 200, 620, 460)
+         self.settings = copy.deepcopy(current_settings)
+         layout = QVBoxLayout(self)
+@@ -207,7 +207,7 @@ class DisplaySettingsDialog(QDialog):
+ class PropertiesDialog(QDialog):
+     def __init__(self, current_properties, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Section Properties")
++        self.setWindowTitle(f"{APP_NAME} - Section Properties")
+         self.setGeometry(250, 250, 480, 420)
+         self.properties = copy.deepcopy(current_properties)
+         layout = QVBoxLayout(self)
+@@ -314,11 +314,11 @@ class PropertiesDialog(QDialog):
+ class AboutDialog(QDialog):
+     def __init__(self, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"About {APP_NAME} ({APP_TAG})")
++        self.setWindowTitle(f"About {APP_NAME}")
+         self.setFixedSize(520, 500)
+         layout = QVBoxLayout(self)
+ 
+-        title_lbl = QLabel(f"{APP_NAME} ({APP_TAG})")
++        title_lbl = QLabel(APP_NAME)
+         title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
+         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+ 
+@@ -340,7 +340,7 @@ class AboutDialog(QDialog):
+         meta_html = (
+             f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
+             f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
+-            f"<b>Version:</b> {APP_VERSION} (Pre-release)<br>"
++            f"<b>Version:</b> {APP_VERSION}<br>"
+             f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
+             f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
+             f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
+@@ -356,7 +356,7 @@ class AboutDialog(QDialog):
+             "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
+             "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
+             "• <b>Address:</b> Tripoli - Libya<br>"
+-            '• <b>E-Mail:</b> <a href="mailto:Alittihad_EC@outlook.com">Alittihad_EC@outlook.com</a><br>'
++            '• <b>E-Mail:</b> <span style="color: #003366;">Alittihad_EC@outlook.com</span><br>'
+             "• <b>Tel:</b> 00218920959914<br>"
+             "• <b>WhatsApp:</b> 00218920959914<br>"
+             "• <b>Facebook:</b> -"
+@@ -391,7 +391,7 @@ class AboutDialog(QDialog):
+ class DetailedCalculationReportDialog(QDialog):
+     def __init__(self, report_text, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Academic Slope-Deflection Calculation Report")
++        self.setWindowTitle(f"{APP_NAME} - Academic Slope-Deflection Calculation Report")
+         self.setGeometry(100, 80, 850, 750)
+         layout = QVBoxLayout(self)
+         title_label = QLabel("📘 Step-by-Step Structural Analysis & Slope-Deflection Method Solution Report:")
+@@ -428,7 +428,7 @@ class DetailedCalculationReportDialog(QDialog):
+ class SettingsDialog(QDialog):
+     def __init__(self, current_dir, load_settings=None, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Settings & Preferences")
++        self.setWindowTitle(f"{APP_NAME} - Settings & Preferences")
+         self.setGeometry(200, 200, 560, 340)
+         if load_settings is None:
+             load_settings = {'mode': 'factored', 'gamma_D': 1.4, 'gamma_L': 1.7, 'envelope_enabled': False}
+@@ -551,7 +551,7 @@ class SettingsDialog(QDialog):
+ class PrintOptionsDialog(QDialog):
+     def __init__(self, parent=None):
+         super().__init__(parent)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Print Options")
++        self.setWindowTitle(f"{APP_NAME} - Print Options")
+         self.setGeometry(200, 200, 460, 250)
+         layout = QVBoxLayout(self)
+         form = QFormLayout()
+@@ -598,7 +598,7 @@ class PointLoadDialog(QDialog):
+         super().__init__(parent)
+         self.total_length = float(total_length)
+         self.is_service = bool(is_service)
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Add Point Load")
++        self.setWindowTitle(f"{APP_NAME} - Add Point Load")
+         self.setFixedSize(400, 230 if self.is_service else 190)
+ 
+         layout = QVBoxLayout(self)
+diff --git a/engine.py b/engine.py
+index d7bc482..90515b2 100644
+--- a/engine.py
++++ b/engine.py
+@@ -1,8 +1,8 @@
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.4.1"
+-APP_TAG = "Beta"
++APP_VERSION = "1.0.0"
++APP_TAG = ""
+ 
+ # Earthy / muted structural-engineering palette (for distributed-load segments)
+ LOAD_PALETTE = [
+@@ -592,7 +592,7 @@ def generate_calculation_report(spans, loads, cantilevers, end_supports, section
+ 
+     lines = [
+         "==========================================================================",
+-        f"          {APP_NAME.upper()} ({APP_TAG.upper()}) - STEP-BY-STEP ACADEMIC REPORT      ",
++        f"          {APP_NAME.upper()} - STEP-BY-STEP ACADEMIC REPORT      ",
+         "                  CONTINUOUS BEAM ANALYSIS (SLOPE-DEFLECTION METHOD)      ",
+         "==========================================================================\n",
+         "SECTION 1: THEORETICAL FRAMEWORK",
+diff --git a/main.py b/main.py
+index d17924c..a58e94f 100644
+--- a/main.py
++++ b/main.py
+@@ -40,7 +40,7 @@ from dialogs import (
+ class StructuralAppUI(QMainWindow):
+     def __init__(self):
+         super().__init__()
+-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG})")
++        self.setWindowTitle(APP_NAME)
+         self._app_icon = create_structural_icon()
+         self.setWindowIcon(self._app_icon)
+         QApplication.setWindowIcon(self._app_icon)
+@@ -190,9 +190,9 @@ class StructuralAppUI(QMainWindow):
+     def update_title(self):
+         if self.current_file_path:
+             name = os.path.basename(self.current_file_path)
+-            self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - {name}")
++            self.setWindowTitle(f"{APP_NAME} - {name}")
+         else:
+-            self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - New Project")
++            self.setWindowTitle(f"{APP_NAME} - New Project")
+ 
+     def update_live_readout(self, x, f, m):
+         std_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;"
+@@ -291,7 +291,7 @@ class StructuralAppUI(QMainWindow):
+         options_menu.addAction(QAction("Display & Graphics Settings...", self, triggered=self.open_display_settings_dialog))
+         options_menu.addSeparator()
+         options_menu.addAction(QAction("Preferences...", self, triggered=self.open_settings_dialog))
+-        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME} ({APP_TAG})...", self, triggered=self.open_about_dialog))
++        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
+ 
+         toolbar = QToolBar("Main Toolbar")
+         self.addToolBar(toolbar)
+@@ -805,7 +805,7 @@ class StructuralAppUI(QMainWindow):
+             painter.drawText(
+                 px, py, pw, header_height,
+                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+-                f"{APP_NAME} ({APP_TAG}) - Structural Analysis Report"
++                f"{APP_NAME} - Structural Analysis Report"
+             )
+             img_x, img_y = px, py + header_height
+             img_w, img_h = pw, ph - header_height
+diff --git a/setup.iss b/setup.iss
+index 8f1a1b1..3e2fdeb 100644
+--- a/setup.iss
++++ b/setup.iss
+@@ -1,19 +1,20 @@
+-; ---------------- Xpert Beam Analysis (BETA) - Windows Installer ----------------
++; ---------------- Xpert Beam Analysis - Windows Installer ----------------
+ [Setup]
+ AppName=Xpert Beam Analysis
+-AppVerName=Xpert Beam Analysis 1.0.0 (Beta)
+-AppVersion=1.0.0-beta
++AppVerName=Xpert Beam Analysis 1.0.0
++AppVersion=1.0.0
+ AppPublisher=YOUSEF MOHAMMED KESHLAF
+-DefaultDirName={autopf}\XBAnalysis_Beta
+-DefaultGroupName=Xpert Beam Analysis (Beta)
+-OutputBaseFilename=XB_Analysis_Beta_Setup
++DefaultDirName={autopf}\XpertBeam
++DefaultGroupName=Xpert Beam Analysis
++OutputDir=Output
++OutputBaseFilename=XpertBeam_v1.0.0_Setup
+ Compression=lzma2/ultra64
+ SolidCompression=yes
+ WizardStyle=modern
+ ArchitecturesAllowed=x64compatible
+ ArchitecturesInstallIn64BitMode=x64compatible
+ PrivilegesRequired=lowest
+-UninstallDisplayIcon={app}\XBAnalysis_Beta.exe
++UninstallDisplayIcon={app}\XpertBeam.exe
+ 
+ [Languages]
+ Name: "english"; MessagesFile: "compiler:Default.isl"
+@@ -22,13 +23,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
+ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+ 
+ [Files]
+-; *** يجب أن يطابق اسم المجلد الناتج في dist حرفياً ***
+-Source: "dist\XBAnalysis_Beta\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
++Source: "dist\XpertBeam\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+ 
+ [Icons]
+-Name: "{group}\Xpert Beam Analysis (Beta)"; Filename: "{app}\XBAnalysis_Beta.exe"
+-Name: "{group}\Uninstall Xpert Beam Analysis (Beta)"; Filename: "{uninstallexe}"
+-Name: "{autodesktop}\XB Analysis (Beta)"; Filename: "{app}\XBAnalysis_Beta.exe"; Tasks: desktopicon
++Name: "{group}\Xpert Beam Analysis"; Filename: "{app}\XpertBeam.exe"
++Name: "{group}\Uninstall Xpert Beam Analysis"; Filename: "{uninstallexe}"
++Name: "{autodesktop}\Xpert Beam Analysis"; Filename: "{app}\XpertBeam.exe"; Tasks: desktopicon
+ 
+ [Run]
+-Filename: "{app}\XBAnalysis_Beta.exe"; Description: "{cm:LaunchProgram,Xpert Beam Analysis (Beta)}"; Flags: nowait postinstall skipifsilent
+\ No newline at end of file
++Filename: "{app}\XpertBeam.exe"; Description: "{cm:LaunchProgram,Xpert Beam Analysis}"; Flags: nowait postinstall skipifsilent
+\ No newline at end of file

@@ -1,8 +1,8 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.4.1"
-APP_TAG = "Beta"
+APP_VERSION = "1.0.0"
+APP_TAG = ""
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
 LOAD_PALETTE = [
@@ -592,7 +592,7 @@ def generate_calculation_report(spans, loads, cantilevers, end_supports, section
 
     lines = [
         "==========================================================================",
-        f"          {APP_NAME.upper()} ({APP_TAG.upper()}) - STEP-BY-STEP ACADEMIC REPORT      ",
+        f"          {APP_NAME.upper()} - STEP-BY-STEP ACADEMIC REPORT      ",
         "                  CONTINUOUS BEAM ANALYSIS (SLOPE-DEFLECTION METHOD)      ",
         "==========================================================================\n",
         "SECTION 1: THEORETICAL FRAMEWORK",

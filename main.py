@@ -40,7 +40,7 @@ from dialogs import (
 class StructuralAppUI(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG})")
+        self.setWindowTitle(APP_NAME)
         self._app_icon = create_structural_icon()
         self.setWindowIcon(self._app_icon)
         QApplication.setWindowIcon(self._app_icon)
@@ -190,9 +190,9 @@ class StructuralAppUI(QMainWindow):
     def update_title(self):
         if self.current_file_path:
             name = os.path.basename(self.current_file_path)
-            self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - {name}")
+            self.setWindowTitle(f"{APP_NAME} - {name}")
         else:
-            self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - New Project")
+            self.setWindowTitle(f"{APP_NAME} - New Project")
 
     def update_live_readout(self, x, f, m):
         std_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;"
@@ -291,7 +291,7 @@ class StructuralAppUI(QMainWindow):
         options_menu.addAction(QAction("Display & Graphics Settings...", self, triggered=self.open_display_settings_dialog))
         options_menu.addSeparator()
         options_menu.addAction(QAction("Preferences...", self, triggered=self.open_settings_dialog))
-        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME} ({APP_TAG})...", self, triggered=self.open_about_dialog))
+        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
 
         toolbar = QToolBar("Main Toolbar")
         self.addToolBar(toolbar)
@@ -805,7 +805,7 @@ class StructuralAppUI(QMainWindow):
             painter.drawText(
                 px, py, pw, header_height,
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
-                f"{APP_NAME} ({APP_TAG}) - Structural Analysis Report"
+                f"{APP_NAME} - Structural Analysis Report"
             )
             img_x, img_y = px, py + header_height
             img_w, img_h = pw, ph - header_height

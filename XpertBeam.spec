@@ -3,14 +3,14 @@ from PyInstaller.utils.hooks import collect_data_files
 from PyInstaller.utils.hooks import collect_submodules
 
 datas = []
-hiddenimports = []
+hiddenimports = ['engine', 'canvas', 'dialogs', 'PyQt6.QtSvg', 'PyQt6.QtPrintSupport', 'matplotlib.backends.backend_qtagg']
 datas += collect_data_files('matplotlib')
 hiddenimports += collect_submodules('numpy')
 
 
 a = Analysis(
     ['main.py'],
-    pathex=[],
+    pathex=['.'],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
@@ -39,6 +39,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='app_icon.ico',
 )
 coll = COLLECT(
     exe,

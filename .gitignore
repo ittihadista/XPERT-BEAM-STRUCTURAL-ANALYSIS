@@ -12,6 +12,7 @@ env/
 
 # PyInstaller / Build / Distribution artifacts
 build/
+build_tmp/
 dist/
 Output/
 XpertBeam/

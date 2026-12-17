@@ -79,7 +79,7 @@ def center_on_primary_screen(widget):
 class DisplaySettingsDialog(QDialog):
     def __init__(self, current_settings, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Display & Graphics Preferences")
+        self.setWindowTitle(f"{APP_NAME} - Display & Graphics Preferences")
         self.setGeometry(200, 200, 620, 460)
         self.settings = copy.deepcopy(current_settings)
         layout = QVBoxLayout(self)
@@ -207,7 +207,7 @@ class DisplaySettingsDialog(QDialog):
 class PropertiesDialog(QDialog):
     def __init__(self, current_properties, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Section Properties")
+        self.setWindowTitle(f"{APP_NAME} - Section Properties")
         self.setGeometry(250, 250, 480, 420)
         self.properties = copy.deepcopy(current_properties)
         layout = QVBoxLayout(self)
@@ -314,11 +314,11 @@ class PropertiesDialog(QDialog):
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"About {APP_NAME} ({APP_TAG})")
+        self.setWindowTitle(f"About {APP_NAME}")
         self.setFixedSize(520, 500)
         layout = QVBoxLayout(self)
 
-        title_lbl = QLabel(f"{APP_NAME} ({APP_TAG})")
+        title_lbl = QLabel(APP_NAME)
         title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -340,7 +340,7 @@ class AboutDialog(QDialog):
         meta_html = (
             f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
             f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
-            f"<b>Version:</b> {APP_VERSION} (Pre-release)<br>"
+            f"<b>Version:</b> {APP_VERSION}<br>"
             f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
             f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
             f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
@@ -356,7 +356,7 @@ class AboutDialog(QDialog):
             "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
             "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
             "• <b>Address:</b> Tripoli - Libya<br>"
-            '• <b>E-Mail:</b> <a href="mailto:Alittihad_EC@outlook.com">Alittihad_EC@outlook.com</a><br>'
+            '• <b>E-Mail:</b> <span style="color: #003366;">Alittihad_EC@outlook.com</span><br>'
             "• <b>Tel:</b> 00218920959914<br>"
             "• <b>WhatsApp:</b> 00218920959914<br>"
             "• <b>Facebook:</b> -"
@@ -391,7 +391,7 @@ class AboutDialog(QDialog):
 class DetailedCalculationReportDialog(QDialog):
     def __init__(self, report_text, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Academic Slope-Deflection Calculation Report")
+        self.setWindowTitle(f"{APP_NAME} - Academic Slope-Deflection Calculation Report")
         self.setGeometry(100, 80, 850, 750)
         layout = QVBoxLayout(self)
         title_label = QLabel("📘 Step-by-Step Structural Analysis & Slope-Deflection Method Solution Report:")
@@ -428,7 +428,7 @@ class DetailedCalculationReportDialog(QDialog):
 class SettingsDialog(QDialog):
     def __init__(self, current_dir, load_settings=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Settings & Preferences")
+        self.setWindowTitle(f"{APP_NAME} - Settings & Preferences")
         self.setGeometry(200, 200, 560, 340)
         if load_settings is None:
             load_settings = {'mode': 'factored', 'gamma_D': 1.4, 'gamma_L': 1.7, 'envelope_enabled': False}
@@ -551,7 +551,7 @@ class SettingsDialog(QDialog):
 class PrintOptionsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Print Options")
+        self.setWindowTitle(f"{APP_NAME} - Print Options")
         self.setGeometry(200, 200, 460, 250)
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -598,7 +598,7 @@ class PointLoadDialog(QDialog):
         super().__init__(parent)
         self.total_length = float(total_length)
         self.is_service = bool(is_service)
-        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Add Point Load")
+        self.setWindowTitle(f"{APP_NAME} - Add Point Load")
         self.setFixedSize(400, 230 if self.is_service else 190)
 
         layout = QVBoxLayout(self)

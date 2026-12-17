@@ -4,6 +4,12 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.0] - 2026-12-17
+### Official Stable Release
+- **Version Promotion (`engine.py`, `dialogs.py`, `main.py`)**: Promoted `APP_VERSION` to `"1.0.0"` and removed all `(Beta)` and `(Pre-release)` labels from main window titles, dialog titles, `AboutDialog`, and calculation report headers.
+- **About Dialog Email Polish (`dialogs.py`)**: Rendered `Alittihad_EC@outlook.com` as clean styled text (`#003366`) without underline so the underscore (`_`) is clearly visible.
+- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`, `.gitignore`)**: Updated `XpertBeam.spec` with modular hidden imports and `app_icon.ico`, updated `setup.iss` to build `XpertBeam_v1.0.0_Setup.exe` from `dist\XpertBeam`, and added `build_tmp/` to `.gitignore`.
+
 ## [v1.4.1] - 2026-12-17
 ### Paired D/L Point Loads, UI Clipping Polish & Low-Res Verification
 - **Paired Point Loads (`engine.py`, `canvas.py`, `main.py`)**:
