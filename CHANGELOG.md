@@ -4,6 +4,11 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.3] - 2026-12-17
+### About Dialog Facebook Page Name & Installer Rebuild
+- **Facebook Page Display Name (`dialogs.py`)**: Updated the clickable Facebook link in `AboutDialog` to `الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية` with `Qt.LayoutDirection.RightToLeft` and `setWordWrap(True)`, preserving `https://www.facebook.com/share/1DpiVkrtsH/` and `PointingHandCursor`.
+- **Version & Installer (`engine.py`, `setup.iss`)**: Bumped `APP_VERSION` to `"1.0.3"` and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.3_Setup.exe`.
+
 ## [v1.0.2] - 2026-12-17
 ### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
 - **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
@@ -118,6 +123,11 @@ The format follows [Semantic Versioning](https://semver.org/).
 - **UI & Conflict Handling**: Added **Add Fixed Support** to `Edit` menu and toolbar (`fixed_support` SVG icon), table rows for active fixed supports (deletable via Delete Selected Item), and mutual confirmation prompts when replacing an existing Cantilever ↔ Fixed Support on the same end.
 - **Slope-Deflection Solver & Report**: Enforced $\theta_1 = 0$ / $\theta_{NS+1} = 0$ in `run_vba_analysis_engine()`, updated `Mus` and `m_moment_full` integration for fixed-end moments, added fixed-wall rendering in `MplCanvas.draw_results()`, and documented end support conditions in `show_detailed_calculation_report()`.
 - Bumped `APP_VERSION` in `main.py` to `1.1.0`.
+
+## [v1.0.3] - 2026-12-17
+### About Dialog Facebook Page Name & Installer Rebuild
+- **Facebook Page Display Name (`dialogs.py`)**: Updated the clickable Facebook link in `AboutDialog` to `الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية` with `Qt.LayoutDirection.RightToLeft` and `setWordWrap(True)`, preserving `https://www.facebook.com/share/1DpiVkrtsH/` and `PointingHandCursor`.
+- **Version & Installer (`engine.py`, `setup.iss`)**: Bumped `APP_VERSION` to `"1.0.3"` and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.3_Setup.exe`.
 
 ## [v1.0.2] - 2026-12-17
 ### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker

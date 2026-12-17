@@ -453,14 +453,16 @@ class AboutDialog(QDialog):
         lbl_fb_prefix = QLabel("• <b>Facebook:</b>")
         lbl_fb_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
         self.fb_url = "https://www.facebook.com/share/1DpiVkrtsH/"
-        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">Xpert Beam Page</a>')
+        fb_name = "الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية"
+        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">{fb_name}</a>')
+        self.lbl_fb_link.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.lbl_fb_link.setWordWrap(True)
         self.lbl_fb_link.setOpenExternalLinks(True)
         self.lbl_fb_link.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_fb_link.setToolTip(self.fb_url)
         self.lbl_fb_link.setStyleSheet("font-size: 9.5pt; border: none;")
         fb_row.addWidget(lbl_fb_prefix)
-        fb_row.addWidget(self.lbl_fb_link)
-        fb_row.addStretch()
+        fb_row.addWidget(self.lbl_fb_link, 1)
         contact_v.addLayout(fb_row)
 
         layout.addWidget(contact_box)

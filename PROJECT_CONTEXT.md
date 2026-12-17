@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.2"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.3"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
 
 ---
 
@@ -15,7 +15,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
 ├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
 ├── dialogs.py             # PyQt6 dialogs (About, UpdateAvailable, Settings, Properties, Display, Report, Print, PointLoad, SupportReaction) & SVG icons
 ├── updater.py             # Stdlib GitHub Releases update checker (semver comparison, .exe asset extraction, UpdateCheckThread)
-├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.2_Setup.exe)
+├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.3_Setup.exe)
 ├── XpertBeam.spec         # Active PyInstaller build specification (outputs dist\XpertBeam\XpertBeam.exe)
 ├── app_icon.ico           # Multi-size Windows application icon (16..256)
 ├── app_logo.png           # 256x256 RGBA application logo for AboutDialog

@@ -1,0 +1,114 @@
+﻿commit be2c6739ee4eb59976ec5a3edfaacd1342a886da
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 17:29:20 2026 +0200
+
+    v1.0.3: Update Facebook page display name in About dialog and rebuild installer
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 6b4b4e7..5419a51 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,11 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.0.3] - 2026-12-17
++### About Dialog Facebook Page Name & Installer Rebuild
++- **Facebook Page Display Name (`dialogs.py`)**: Updated the clickable Facebook link in `AboutDialog` to `الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية` with `Qt.LayoutDirection.RightToLeft` and `setWordWrap(True)`, preserving `https://www.facebook.com/share/1DpiVkrtsH/` and `PointingHandCursor`.
++- **Version & Installer (`engine.py`, `setup.iss`)**: Bumped `APP_VERSION` to `"1.0.3"` and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.3_Setup.exe`.
++
+ ## [v1.0.2] - 2026-12-17
+ ### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
+ - **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
+@@ -119,6 +124,11 @@ The format follows [Semantic Versioning](https://semver.org/).
+ - **Slope-Deflection Solver & Report**: Enforced $\theta_1 = 0$ / $\theta_{NS+1} = 0$ in `run_vba_analysis_engine()`, updated `Mus` and `m_moment_full` integration for fixed-end moments, added fixed-wall rendering in `MplCanvas.draw_results()`, and documented end support conditions in `show_detailed_calculation_report()`.
+ - Bumped `APP_VERSION` in `main.py` to `1.1.0`.
+ 
++## [v1.0.3] - 2026-12-17
++### About Dialog Facebook Page Name & Installer Rebuild
++- **Facebook Page Display Name (`dialogs.py`)**: Updated the clickable Facebook link in `AboutDialog` to `الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية` with `Qt.LayoutDirection.RightToLeft` and `setWordWrap(True)`, preserving `https://www.facebook.com/share/1DpiVkrtsH/` and `PointingHandCursor`.
++- **Version & Installer (`engine.py`, `setup.iss`)**: Bumped `APP_VERSION` to `"1.0.3"` and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.3_Setup.exe`.
++
+ ## [v1.0.2] - 2026-12-17
+ ### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
+ - **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index 5f12d41..7563e80 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.2"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.3"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
+ 
+ ---
+ 
+@@ -15,7 +15,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
+ ├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
+ ├── dialogs.py             # PyQt6 dialogs (About, UpdateAvailable, Settings, Properties, Display, Report, Print, PointLoad, SupportReaction) & SVG icons
+ ├── updater.py             # Stdlib GitHub Releases update checker (semver comparison, .exe asset extraction, UpdateCheckThread)
+-├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.2_Setup.exe)
++├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.3_Setup.exe)
+ ├── XpertBeam.spec         # Active PyInstaller build specification (outputs dist\XpertBeam\XpertBeam.exe)
+ ├── app_icon.ico           # Multi-size Windows application icon (16..256)
+ ├── app_logo.png           # 256x256 RGBA application logo for AboutDialog
+diff --git a/dialogs.py b/dialogs.py
+index e512a08..c2972e5 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -453,14 +453,16 @@ class AboutDialog(QDialog):
+         lbl_fb_prefix = QLabel("• <b>Facebook:</b>")
+         lbl_fb_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+         self.fb_url = "https://www.facebook.com/share/1DpiVkrtsH/"
+-        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">Xpert Beam Page</a>')
++        fb_name = "الإتـــــــحاد الهـــــندسي للاستـــــشارات الهنــــدسية"
++        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">{fb_name}</a>')
++        self.lbl_fb_link.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
++        self.lbl_fb_link.setWordWrap(True)
+         self.lbl_fb_link.setOpenExternalLinks(True)
+         self.lbl_fb_link.setCursor(Qt.CursorShape.PointingHandCursor)
+         self.lbl_fb_link.setToolTip(self.fb_url)
+         self.lbl_fb_link.setStyleSheet("font-size: 9.5pt; border: none;")
+         fb_row.addWidget(lbl_fb_prefix)
+-        fb_row.addWidget(self.lbl_fb_link)
+-        fb_row.addStretch()
++        fb_row.addWidget(self.lbl_fb_link, 1)
+         contact_v.addLayout(fb_row)
+ 
+         layout.addWidget(contact_box)
+diff --git a/engine.py b/engine.py
+index e609e74..7105137 100644
+--- a/engine.py
++++ b/engine.py
+@@ -3,7 +3,7 @@ import sys
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.0.2"
++APP_VERSION = "1.0.3"
+ APP_TAG = ""
+ 
+ 
+diff --git a/setup.iss b/setup.iss
+index 65a2e52..7eba1e6 100644
+--- a/setup.iss
++++ b/setup.iss
+@@ -1,13 +1,13 @@
+ ; ---------------- Xpert Beam Analysis - Windows Installer ----------------
+ [Setup]
+ AppName=Xpert Beam Analysis
+-AppVerName=Xpert Beam Analysis 1.0.2
+-AppVersion=1.0.2
++AppVerName=Xpert Beam Analysis 1.0.3
++AppVersion=1.0.3
+ AppPublisher=YOUSEF MOHAMMED KESHLAF
+ DefaultDirName={autopf}\XpertBeam
+ DefaultGroupName=Xpert Beam Analysis
+ OutputDir=Output
+-OutputBaseFilename=XpertBeam_v1.0.2_Setup
++OutputBaseFilename=XpertBeam_v1.0.3_Setup
+ SetupIconFile=app_icon.ico
+ Compression=lzma2/ultra64
+ SolidCompression=yes
