@@ -28,7 +28,10 @@ class MplCanvas(FigureCanvas):
             'pos_load_color': "#1b5e20", 'pos_load_hatch_enabled': True, 'load_hatch_pattern': '|'
         }
         self.hover_callback = None
+        self.support_click_callback = None
+        self._support_x_positions = []
         self.mpl_connect('motion_notify_event', self.on_mouse_move)
+        self.mpl_connect('button_press_event', self.on_mouse_click)
 
     def draw_custom_hatch(self, ax, x_data, y_data, color, spacing, y_lower=None):
         if len(x_data) < 2 or spacing <= 0:
@@ -80,6 +83,12 @@ class MplCanvas(FigureCanvas):
         support_x = [c_left]
         for L in spans:
             support_x.append(support_x[-1] + float(L))
+        self._support_x_positions = list(support_x)
+
+        has_live_pt = is_service and any(
+            l['type'] == 'point' and str(l.get('category', 'D')).upper() == 'L'
+            for l in loads
+        )
 
         profile = compute_net_load_profile(loads, total_length)
         _net_max_pos = 0.0
@@ -91,8 +100,8 @@ class MplCanvas(FigureCanvas):
                 _net_max_neg = iv['net']
         _max_abs = max(_net_max_pos, -_net_max_neg, 1e-9)
         _h_per_unit = (0.60 / _max_abs) if profile else 1.0
-        _top = max(1.45, _net_max_pos * _h_per_unit + 0.55)
-        _bot = min(-1.35, _net_max_neg * _h_per_unit - 0.45)
+        _top = max(1.75 if has_live_pt else 1.45, _net_max_pos * _h_per_unit + (0.75 if has_live_pt else 0.55))
+        _bot = min(-1.45 if has_live_pt else -1.35, _net_max_neg * _h_per_unit - 0.45)
 
         self.axes_beam.set_xlim(x_min_lim, x_max_lim)
         self.axes_beam.set_ylim(_bot, _top)
@@ -143,16 +152,21 @@ class MplCanvas(FigureCanvas):
 
         dist_load_hex = "#6b8e23"
 
-        # ---- point loads: strictly vertical shaft + separate edge-aware label ----
+        # ---- point loads: strictly vertical shaft + two-level non-overlapping labels ----
         _pt_n = 0
         _edge_margin = max(0.08 * total_length, 0.25)
         for load in loads:
             if load['type'] == 'point':
                 _pt_n += 1
                 x, val = float(load['x']), float(load['val'])
+                cat = str(load.get('category', 'D')).upper()
+                is_live_lvl = (is_service and cat == 'L')
                 over_dist = any(float(d['x1']) - 1e-9 <= x <= float(d['x2']) + 1e-9
                                 for d in loads if d['type'] == 'dist')
-                arrow_top = 0.92 if over_dist else 0.65
+                if is_live_lvl:
+                    arrow_top = 1.28 if over_dist else 1.02
+                else:
+                    arrow_top = 0.92 if over_dist else 0.65
                 color = '#d32f2f' if val >= 0 else '#e67e22'
                 if x <= _edge_margin:
                     ha_pt = 'left'
@@ -160,7 +174,7 @@ class MplCanvas(FigureCanvas):
                     ha_pt = 'right'
                 else:
                     ha_pt = 'center'
-                cat_tag = f" [{load.get('category', 'D')}]" if is_service else ""
+                cat_tag = f" [{cat}]" if is_service else ""
                 if val >= 0:
                     self.axes_beam.annotate(
                         '', xy=(x, 0.04), xytext=(x, arrow_top),
@@ -172,13 +186,14 @@ class MplCanvas(FigureCanvas):
                         ha=ha_pt, va='bottom', fontsize=9.0, color=color, fontweight='bold'
                     )
                 else:
+                    arrow_bot = -1.25 if is_live_lvl else -0.95
                     self.axes_beam.annotate(
-                        '', xy=(x, -0.04), xytext=(x, -0.95),
+                        '', xy=(x, -0.04), xytext=(x, arrow_bot),
                         arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
                                         color=color, lw=1.6)
                     )
                     self.axes_beam.text(
-                        x, -1.02, f'P{_pt_n}{cat_tag} = {val} kN',
+                        x, arrow_bot - 0.06, f'P{_pt_n}{cat_tag} = {val} kN',
                         ha=ha_pt, va='top', fontsize=9.0, color=color, fontweight='bold'
                     )
 
@@ -523,3 +538,17 @@ class MplCanvas(FigureCanvas):
                 self.hover_callback(x_shear_full[idx], (v_min[idx], v_max[idx]), (m_min[idx], m_max[idx]))
             else:
                 self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])
+
+    def on_mouse_click(self, event):
+        if event.button != 1 or event.inaxes != self.axes_beam or event.xdata is None:
+            return
+        if not self.analysis_results.get('solved', False) or self.support_click_callback is None:
+            return
+        if not self._support_x_positions:
+            return
+        total_len = float(self.cantilevers.get('left', 0.0)) + sum(self.spans) + float(self.cantilevers.get('right', 0.0))
+        tol = max(0.03 * total_len, 0.25)
+        dists = [abs(event.xdata - sx) for sx in self._support_x_positions]
+        min_idx = int(np.argmin(dists))
+        if dists[min_idx] <= tol:
+            self.support_click_callback(min_idx + 1, self._support_x_positions[min_idx])

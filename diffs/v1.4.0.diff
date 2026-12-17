@@ -1,0 +1,494 @@
+﻿commit 00e63322012c69f35b361671214161db009a3732
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 15:44:20 2026 +0200
+
+    v1.4.0: Add unified Point Load dialog, separate D/L label levels, and clickable support reaction breakdown
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 4b31b6b..2ab0170 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.4.0] - 2026-12-17
++### Unified Point Load Dialog, Multi-Level Labels & Clickable Support Breakdown
++- **Unified Point Load Dialog (`dialogs.py`, `main.py`)**: Replaced the two-step `QInputDialog` flow with `PointLoadDialog`, allowing simultaneous entry of `Dead Load P_D` and `Live Load P_L` at a single `X` position in Service mode (committed in a single Undo step), or `Factored Load P_u` in Factored mode.
++- **Two-Level Non-Overlapping Point Load Labels (`canvas.py`)**: Placed Dead/Factored point load labels on Level 1 (`y = 0.71` / `0.98`) and Live (`[L]`) point load labels on Level 2 (`y = 1.08` / `1.34`) with expanded `ylim` headroom so co-located `D` and `L` labels never overlap or clip.
++- **Service Dead / Live / Factored Reaction Breakdown (`engine.py`)**: Added `reactions_breakdown` per support (`R_dead`, `R_live_all`, `R_service_total`, `R_factored`, plus `R_live_min`/`R_live_max` and `R_ult_min`/`R_ult_max` in Envelope mode).
++- **Clickable Supports Popup (`canvas.py`, `dialogs.py`, `main.py`)**: Connected `button_press_event` on `MplCanvas` to open `SupportReactionDialog` when clicking any support on the beam diagram, displaying the support's Dead, Live, Service Total, and Factored Ultimate reactions.
++- Bumped `APP_VERSION` in `engine.py` to `1.4.0`.
++
+ ## [v1.3.3] - 2026-12-17
+ ### Final Visual Polish, Recent Files Menu & About Dialog Layout
+ - **Bounded SFD & BMD Baselines (`canvas.py`)**: Replaced `axhline(0)` with bounded line segments (`[0, total_length]`, `lw=1.0`) so baselines never overhang into horizontal padding.
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index bc0ec68..cdc9e01 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.3"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.4.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+ 
+ ---
+ 
+@@ -38,7 +38,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
+    - `on_mouse_move()`: Live cursor tracking for `(x, V, M)` readout.
+ 3. **`dialogs.py`**:
+    - `get_professional_icon()`, `create_structural_icon()`, `center_on_primary_screen()`.
+-   - `DisplaySettingsDialog`, `PropertiesDialog`, `AboutDialog`, `DetailedCalculationReportDialog`, `PrintOptionsDialog`.
++   - `PointLoadDialog` (unified Service D+L / Factored point load input), `SupportReactionDialog` (clickable support Dead/Live/Service/Factored breakdown).
+    - `SettingsDialog`: Default save directory + Load & Analysis Settings (`Service` vs `Factored`, $\gamma_D$, $\gamma_L$, and Envelope Analysis toggle).
+ 4. **`main.py`**:
+    - `StructuralAppUI(QMainWindow)`: Editable data table (`self.table`) synced with `self.spans`, `self.loads`, `self.cantilevers`, `self.end_supports`, and `self.load_settings`.
+diff --git a/canvas.py b/canvas.py
+index 4efa2c9..5bed103 100644
+--- a/canvas.py
++++ b/canvas.py
+@@ -28,7 +28,10 @@ class MplCanvas(FigureCanvas):
+             'pos_load_color': "#1b5e20", 'pos_load_hatch_enabled': True, 'load_hatch_pattern': '|'
+         }
+         self.hover_callback = None
++        self.support_click_callback = None
++        self._support_x_positions = []
+         self.mpl_connect('motion_notify_event', self.on_mouse_move)
++        self.mpl_connect('button_press_event', self.on_mouse_click)
+ 
+     def draw_custom_hatch(self, ax, x_data, y_data, color, spacing, y_lower=None):
+         if len(x_data) < 2 or spacing <= 0:
+@@ -80,6 +83,12 @@ class MplCanvas(FigureCanvas):
+         support_x = [c_left]
+         for L in spans:
+             support_x.append(support_x[-1] + float(L))
++        self._support_x_positions = list(support_x)
++
++        has_live_pt = is_service and any(
++            l['type'] == 'point' and str(l.get('category', 'D')).upper() == 'L'
++            for l in loads
++        )
+ 
+         profile = compute_net_load_profile(loads, total_length)
+         _net_max_pos = 0.0
+@@ -91,8 +100,8 @@ class MplCanvas(FigureCanvas):
+                 _net_max_neg = iv['net']
+         _max_abs = max(_net_max_pos, -_net_max_neg, 1e-9)
+         _h_per_unit = (0.60 / _max_abs) if profile else 1.0
+-        _top = max(1.45, _net_max_pos * _h_per_unit + 0.55)
+-        _bot = min(-1.35, _net_max_neg * _h_per_unit - 0.45)
++        _top = max(1.75 if has_live_pt else 1.45, _net_max_pos * _h_per_unit + (0.75 if has_live_pt else 0.55))
++        _bot = min(-1.45 if has_live_pt else -1.35, _net_max_neg * _h_per_unit - 0.45)
+ 
+         self.axes_beam.set_xlim(x_min_lim, x_max_lim)
+         self.axes_beam.set_ylim(_bot, _top)
+@@ -143,16 +152,21 @@ class MplCanvas(FigureCanvas):
+ 
+         dist_load_hex = "#6b8e23"
+ 
+-        # ---- point loads: strictly vertical shaft + separate edge-aware label ----
++        # ---- point loads: strictly vertical shaft + two-level non-overlapping labels ----
+         _pt_n = 0
+         _edge_margin = max(0.08 * total_length, 0.25)
+         for load in loads:
+             if load['type'] == 'point':
+                 _pt_n += 1
+                 x, val = float(load['x']), float(load['val'])
++                cat = str(load.get('category', 'D')).upper()
++                is_live_lvl = (is_service and cat == 'L')
+                 over_dist = any(float(d['x1']) - 1e-9 <= x <= float(d['x2']) + 1e-9
+                                 for d in loads if d['type'] == 'dist')
+-                arrow_top = 0.92 if over_dist else 0.65
++                if is_live_lvl:
++                    arrow_top = 1.28 if over_dist else 1.02
++                else:
++                    arrow_top = 0.92 if over_dist else 0.65
+                 color = '#d32f2f' if val >= 0 else '#e67e22'
+                 if x <= _edge_margin:
+                     ha_pt = 'left'
+@@ -160,7 +174,7 @@ class MplCanvas(FigureCanvas):
+                     ha_pt = 'right'
+                 else:
+                     ha_pt = 'center'
+-                cat_tag = f" [{load.get('category', 'D')}]" if is_service else ""
++                cat_tag = f" [{cat}]" if is_service else ""
+                 if val >= 0:
+                     self.axes_beam.annotate(
+                         '', xy=(x, 0.04), xytext=(x, arrow_top),
+@@ -172,13 +186,14 @@ class MplCanvas(FigureCanvas):
+                         ha=ha_pt, va='bottom', fontsize=9.0, color=color, fontweight='bold'
+                     )
+                 else:
++                    arrow_bot = -1.25 if is_live_lvl else -0.95
+                     self.axes_beam.annotate(
+-                        '', xy=(x, -0.04), xytext=(x, -0.95),
++                        '', xy=(x, -0.04), xytext=(x, arrow_bot),
+                         arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
+                                         color=color, lw=1.6)
+                     )
+                     self.axes_beam.text(
+-                        x, -1.02, f'P{_pt_n}{cat_tag} = {val} kN',
++                        x, arrow_bot - 0.06, f'P{_pt_n}{cat_tag} = {val} kN',
+                         ha=ha_pt, va='top', fontsize=9.0, color=color, fontweight='bold'
+                     )
+ 
+@@ -523,3 +538,17 @@ class MplCanvas(FigureCanvas):
+                 self.hover_callback(x_shear_full[idx], (v_min[idx], v_max[idx]), (m_min[idx], m_max[idx]))
+             else:
+                 self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])
++
++    def on_mouse_click(self, event):
++        if event.button != 1 or event.inaxes != self.axes_beam or event.xdata is None:
++            return
++        if not self.analysis_results.get('solved', False) or self.support_click_callback is None:
++            return
++        if not self._support_x_positions:
++            return
++        total_len = float(self.cantilevers.get('left', 0.0)) + sum(self.spans) + float(self.cantilevers.get('right', 0.0))
++        tol = max(0.03 * total_len, 0.25)
++        dists = [abs(event.xdata - sx) for sx in self._support_x_positions]
++        min_idx = int(np.argmin(dists))
++        if dists[min_idx] <= tol:
++            self.support_click_callback(min_idx + 1, self._support_x_positions[min_idx])
+diff --git a/dialogs.py b/dialogs.py
+index 88cf984..2a678bf 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -590,3 +590,155 @@ class PrintOptionsDialog(QDialog):
+ 
+     def orientation(self):
+         return 'portrait' if self.cmb_orient.currentIndex() == 1 else 'landscape'
++
++
++class PointLoadDialog(QDialog):
++    """Unified point load input dialog supporting Service (D + L) and Factored modes."""
++    def __init__(self, total_length, is_service=False, parent=None):
++        super().__init__(parent)
++        self.total_length = float(total_length)
++        self.is_service = bool(is_service)
++        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Add Point Load")
++        self.setFixedSize(400, 230 if self.is_service else 190)
++
++        layout = QVBoxLayout(self)
++        form = QFormLayout()
++
++        self.spin_x = QDoubleSpinBox()
++        self.spin_x.setRange(0.0, max(self.total_length, 0.01))
++        self.spin_x.setDecimals(2)
++        self.spin_x.setSingleStep(0.5)
++        self.spin_x.setValue(round(self.total_length / 2.0, 2))
++        form.addRow(f"Position X (m) [0 to {self.total_length:.2f}]:", self.spin_x)
++
++        if self.is_service:
++            self.spin_pd = QDoubleSpinBox()
++            self.spin_pd.setRange(-10000.0, 10000.0)
++            self.spin_pd.setDecimals(2)
++            self.spin_pd.setSingleStep(5.0)
++            self.spin_pd.setValue(0.0)
++            form.addRow("Dead Load P_D (kN) [neg = upward]:", self.spin_pd)
++
++            self.spin_pl = QDoubleSpinBox()
++            self.spin_pl.setRange(-10000.0, 10000.0)
++            self.spin_pl.setDecimals(2)
++            self.spin_pl.setSingleStep(5.0)
++            self.spin_pl.setValue(0.0)
++            form.addRow("Live Load P_L (kN) [neg = upward]:", self.spin_pl)
++        else:
++            self.spin_pu = QDoubleSpinBox()
++            self.spin_pu.setRange(-10000.0, 10000.0)
++            self.spin_pu.setDecimals(2)
++            self.spin_pu.setSingleStep(5.0)
++            self.spin_pu.setValue(50.0)
++            form.addRow("Factored Load P_u (kN) [neg = upward]:", self.spin_pu)
++
++        layout.addLayout(form)
++        layout.addStretch()
++
++        btn_layout = QHBoxLayout()
++        btn_ok = QPushButton("Add Point Load")
++        btn_ok.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 16px;")
++        btn_ok.clicked.connect(self._on_accept)
++        btn_cancel = QPushButton("Cancel")
++        btn_cancel.clicked.connect(self.reject)
++        btn_layout.addStretch()
++        btn_layout.addWidget(btn_ok)
++        btn_layout.addWidget(btn_cancel)
++        layout.addLayout(btn_layout)
++        center_on_primary_screen(self)
++
++    def _on_accept(self):
++        if self.is_service:
++            if abs(self.spin_pd.value()) < 1e-9 and abs(self.spin_pl.value()) < 1e-9:
++                QMessageBox.warning(
++                    self, "Zero Load",
++                    "At least one of Dead Load (P_D) or Live Load (P_L) must be non-zero."
++                )
++                return
++        self.accept()
++
++    def get_values(self):
++        if self.is_service:
++            return {
++                'x': float(self.spin_x.value()),
++                'p_d': float(self.spin_pd.value()),
++                'p_l': float(self.spin_pl.value()),
++            }
++        return {
++            'x': float(self.spin_x.value()),
++            'p_u': float(self.spin_pu.value()),
++        }
++
++
++class SupportReactionDialog(QDialog):
++    """Popup showing Dead / Live / Service Total / Factored reaction breakdown for a support."""
++    def __init__(self, support_idx, support_x, support_type, breakdown_entry, load_settings, is_envelope=False, parent=None):
++        super().__init__(parent)
++        self.setWindowTitle(f"Support R{support_idx} Reaction Breakdown")
++        is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
++        self.setFixedSize(460, 290 if is_service else 190)
++
++        layout = QVBoxLayout(self)
++        hdr = QLabel(f"Support R{support_idx} (x = {support_x:.2f} m)  —  {support_type}")
++        hdr.setStyleSheet("font-size: 12pt; font-weight: bold; color: #003366;")
++        layout.addWidget(hdr)
++
++        box = QGroupBox("Reaction Breakdown")
++        box.setStyleSheet("QGroupBox { font-weight: bold; color: #003366; }")
++        form = QFormLayout(box)
++
++        if is_service:
++            gd = float(load_settings.get('gamma_D', 1.4))
++            gl = float(load_settings.get('gamma_L', 1.7))
++            r_d = float(breakdown_entry.get('R_dead', 0.0))
++            r_l = float(breakdown_entry.get('R_live_all', 0.0))
++            r_tot = float(breakdown_entry.get('R_service_total', r_d + r_l))
++            r_u = float(breakdown_entry.get('R_factored', 0.0))
++
++            lbl_d = QLabel(f"{r_d:.2f} kN")
++            lbl_d.setStyleSheet("font-weight: bold; color: #1a1a1a;")
++            form.addRow("Service Dead Reaction (R_D):", lbl_d)
++
++            if is_envelope:
++                rl_min = float(breakdown_entry.get('R_live_min', r_l))
++                rl_max = float(breakdown_entry.get('R_live_max', r_l))
++                lbl_l = QLabel(f"{r_l:.2f} kN  (Env Min: {rl_min:.2f} / Max: {rl_max:.2f} kN)")
++            else:
++                lbl_l = QLabel(f"{r_l:.2f} kN")
++            lbl_l.setStyleSheet("font-weight: bold; color: #1a1a1a;")
++            form.addRow("Service Live Reaction (R_L):", lbl_l)
++
++            lbl_tot = QLabel(f"{r_tot:.2f} kN")
++            lbl_tot.setStyleSheet("font-weight: bold; color: #003366;")
++            form.addRow("Total Service Reaction (R_D + R_L):", lbl_tot)
++
++            if is_envelope:
++                ru_min = float(breakdown_entry.get('R_ult_min', r_u))
++                ru_max = float(breakdown_entry.get('R_ult_max', r_u))
++                lbl_u = QLabel(f"{r_u:.2f} kN  (Min: {ru_min:.2f} / Max: {ru_max:.2f} kN)")
++            else:
++                lbl_u = QLabel(f"{r_u:.2f} kN")
++            lbl_u.setStyleSheet("font-weight: bold; color: #1b5e20;")
++            form.addRow(f"Factored Ultimate (γD={gd:.2f}, γL={gl:.2f}):", lbl_u)
++        else:
++            r_u = float(breakdown_entry.get('R_factored', 0.0))
++            lbl_u = QLabel(f"{r_u:.2f} kN")
++            lbl_u.setStyleSheet("font-weight: bold; color: #1b5e20;")
++            form.addRow("Factored Ultimate Reaction (R_u):", lbl_u)
++            note = QLabel("Note: Loads were entered directly as Factored loads.")
++            note.setStyleSheet("font-size: 9pt; color: #555555; font-style: italic;")
++            form.addRow(note)
++
++        layout.addWidget(box)
++        layout.addStretch()
++
++        btn_close = QPushButton("Close")
++        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 22px;")
++        btn_close.clicked.connect(self.accept)
++        btn_row = QHBoxLayout()
++        btn_row.addStretch()
++        btn_row.addWidget(btn_close)
++        btn_row.addStretch()
++        layout.addLayout(btn_row)
++        center_on_primary_screen(self)
+diff --git a/engine.py b/engine.py
+index bcaa510..95ad6e8 100644
+--- a/engine.py
++++ b/engine.py
+@@ -1,7 +1,7 @@
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.3.3"
++APP_VERSION = "1.4.0"
+ APP_TAG = "Beta"
+ 
+ # Earthy / muted structural-engineering palette (for distributed-load segments)
+@@ -478,6 +478,53 @@ def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_setti
+     }
+ 
+ 
++def _compute_service_reaction_breakdown(spans, loads, cantilevers, end_supports, load_settings, res):
++    """Compute per-support unfactored Dead, Live, Service Total, and Factored reactions."""
++    NS = len(spans)
++    is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
++    is_env = bool(res.get('is_envelope', False))
++    breakdown = {}
++    if not is_service:
++        for i in range(1, NS + 2):
++            r_u = float(res.get('reactions', {}).get(i, 0.0))
++            breakdown[i] = {'R_factored': r_u}
++        return breakdown
++
++    gamma_d = float(load_settings.get('gamma_D', 1.4))
++    gamma_l = float(load_settings.get('gamma_L', 1.7))
++    dead_loads = [dict(l) for l in loads if str(l.get('category', 'D')).upper() != 'L']
++    live_loads = [dict(l) for l in loads if str(l.get('category', 'D')).upper() == 'L']
++
++    res_d = _solve_factored_beam(spans, dead_loads, cantilevers, end_supports)
++    res_l = _solve_factored_beam(spans, live_loads, cantilevers, end_supports)
++    r_d_map = res_d.get('reactions', {})
++    r_l_map = res_l.get('reactions', {})
++
++    for i in range(1, NS + 2):
++        r_d = float(r_d_map.get(i, 0.0))
++        r_l = float(r_l_map.get(i, 0.0))
++        r_u = float(res.get('reactions', {}).get(i, 0.0))
++        entry = {
++            'R_dead': r_d,
++            'R_live_all': r_l,
++            'R_service_total': r_d + r_l,
++            'R_factored': r_u,
++        }
++        if is_env:
++            r_ult_max = float(res.get('reactions_max', {}).get(i, r_u))
++            r_ult_min = float(res.get('reactions_min', {}).get(i, r_u))
++            entry['R_ult_max'] = r_ult_max
++            entry['R_ult_min'] = r_ult_min
++            if abs(gamma_l) > 1e-12:
++                entry['R_live_max'] = (r_ult_max - gamma_d * r_d) / gamma_l
++                entry['R_live_min'] = (r_ult_min - gamma_d * r_d) / gamma_l
++            else:
++                entry['R_live_max'] = 0.0
++                entry['R_live_min'] = 0.0
++        breakdown[i] = entry
++    return breakdown
++
++
+ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
+     """Solve continuous beam using Slope-Deflection Method (single-case or Envelope)."""
+     if end_supports is None:
+@@ -485,9 +532,17 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
+     is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
+     env_on = bool(load_settings and load_settings.get('envelope_enabled', load_settings.get('enable_envelope', False)))
+     if is_service and env_on:
+-        return solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
+-    factored_loads = get_factored_loads(loads, load_settings)
+-    return _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
++        res = solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
++    else:
++        factored_loads = get_factored_loads(loads, load_settings)
++        res = _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
++    if res.get('solved', False):
++        res['reactions_breakdown'] = _compute_service_reaction_breakdown(
++            spans, loads, cantilevers, end_supports, load_settings, res
++        )
++    else:
++        res['reactions_breakdown'] = {}
++    return res
+ 
+ 
+ def generate_calculation_report(spans, loads, cantilevers, end_supports, section_properties, analysis_results, load_settings=None):
+diff --git a/main.py b/main.py
+index 4ca6bad..dbdbac7 100644
+--- a/main.py
++++ b/main.py
+@@ -30,7 +30,8 @@ from canvas import MplCanvas
+ from dialogs import (
+     get_professional_icon, create_structural_icon,
+     DisplaySettingsDialog, PropertiesDialog, AboutDialog,
+-    DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog
++    DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog,
++    PointLoadDialog, SupportReactionDialog
+ )
+ 
+ 
+@@ -147,13 +148,16 @@ class StructuralAppUI(QMainWindow):
+             lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 7px; font-weight: bold; font-size: 11pt; color: #002244;")
+             box_layout.addWidget(lbl)
+         left_layout.addWidget(group_box)
+-        left_layout.addWidget(QLabel("Tip: Drag the divider between table & legend to resize; double-click cells to edit."))
++        tip_lbl = QLabel("Tip: Click any support on the diagram to inspect Dead/Live/Factored reactions; double-click cells to edit.")
++        tip_lbl.setWordWrap(True)
++        left_layout.addWidget(tip_lbl)
+ 
+         main_splitter.addWidget(left_widget)
+         self.canvas = MplCanvas(self, width=9, height=7, dpi=120)
+         self.canvas.setMinimumWidth(420)
+         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+         self.canvas.hover_callback = self.update_live_readout
++        self.canvas.support_click_callback = self.on_support_clicked
+         main_splitter.addWidget(self.canvas)
+         main_splitter.setStretchFactor(0, 0)
+         main_splitter.setStretchFactor(1, 1)
+@@ -840,25 +844,45 @@ class StructuralAppUI(QMainWindow):
+             return None
+         return 'L' if choice.startswith("Live") else 'D'
+ 
++    def on_support_clicked(self, support_idx, x_pos):
++        if not self.analysis_results.get('solved', False):
++            return
++        NS = len(self.spans)
++        c_left = float(self.cantilevers.get('left', 0.0))
++        c_right = float(self.cantilevers.get('right', 0.0))
++        if support_idx == 1 and self.end_supports.get('left', 'pinned') == 'fixed' and c_left == 0:
++            sup_type = "Fixed Support"
++        elif support_idx == NS + 1 and self.end_supports.get('right', 'pinned') == 'fixed' and c_right == 0:
++            sup_type = "Fixed Support"
++        else:
++            sup_type = "Pinned / Roller Support"
++        breakdown = self.analysis_results.get('reactions_breakdown', {}).get(support_idx, {})
++        is_env = bool(self.analysis_results.get('is_envelope', False))
++        SupportReactionDialog(
++            support_idx, x_pos, sup_type, breakdown,
++            self.load_settings, is_envelope=is_env, parent=self
++        ).exec()
++
+     def add_point_load_dialog(self):
+         if not self.spans:
+             QMessageBox.warning(self, "Warning", "Please add at least one span before adding loads.")
+             return
+         total_len = self.cantilevers['left'] + sum(self.spans) + self.cantilevers['right']
+-        cat = self._ask_load_category()
+-        if cat is None:
+-            return
+-        x, ok1 = QInputDialog.getDouble(self, "Point Load", f"Load position from start (0 to {total_len:.2f} m):", total_len / 2, 0, total_len, 2)
+-        if ok1:
+-            val, ok2 = QInputDialog.getDouble(self, "Point Load", "Load magnitude (kN) [Use negative for upward]:", 50.0, -10000.0, 10000.0, 2)
+-            if ok2:
+-                self.save_history()
+-                load_item = {'type': 'point', 'x': abs(x), 'val': val}
+-                if self.load_settings.get('mode') == 'service':
+-                    load_item['category'] = cat
+-                self.loads.append(load_item)
+-                self.run_vba_analysis_engine()
+-                self.update_ui()
++        is_service = (self.load_settings.get('mode', 'factored') == 'service')
++        dlg = PointLoadDialog(total_len, is_service=is_service, parent=self)
++        if dlg.exec() == QDialog.DialogCode.Accepted:
++            vals = dlg.get_values()
++            x = abs(vals['x'])
++            self.save_history()
++            if is_service:
++                if abs(vals['p_d']) > 1e-9:
++                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'})
++                if abs(vals['p_l']) > 1e-9:
++                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'})
++            else:
++                self.loads.append({'type': 'point', 'x': x, 'val': vals['p_u']})
++            self.run_vba_analysis_engine()
++            self.update_ui()
+ 
+     def add_dist_load_dialog(self):
+         if not self.spans:

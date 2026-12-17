@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.3"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.4.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
 
 ---
 
@@ -38,7 +38,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
    - `on_mouse_move()`: Live cursor tracking for `(x, V, M)` readout.
 3. **`dialogs.py`**:
    - `get_professional_icon()`, `create_structural_icon()`, `center_on_primary_screen()`.
-   - `DisplaySettingsDialog`, `PropertiesDialog`, `AboutDialog`, `DetailedCalculationReportDialog`, `PrintOptionsDialog`.
+   - `PointLoadDialog` (unified Service D+L / Factored point load input), `SupportReactionDialog` (clickable support Dead/Live/Service/Factored breakdown).
    - `SettingsDialog`: Default save directory + Load & Analysis Settings (`Service` vs `Factored`, $\gamma_D$, $\gamma_L$, and Envelope Analysis toggle).
 4. **`main.py`**:
    - `StructuralAppUI(QMainWindow)`: Editable data table (`self.table`) synced with `self.spans`, `self.loads`, `self.cantilevers`, `self.end_supports`, and `self.load_settings`.

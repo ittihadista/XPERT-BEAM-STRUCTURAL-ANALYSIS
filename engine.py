@@ -1,7 +1,7 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.3.3"
+APP_VERSION = "1.4.0"
 APP_TAG = "Beta"
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
@@ -478,6 +478,53 @@ def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_setti
     }
 
 
+def _compute_service_reaction_breakdown(spans, loads, cantilevers, end_supports, load_settings, res):
+    """Compute per-support unfactored Dead, Live, Service Total, and Factored reactions."""
+    NS = len(spans)
+    is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
+    is_env = bool(res.get('is_envelope', False))
+    breakdown = {}
+    if not is_service:
+        for i in range(1, NS + 2):
+            r_u = float(res.get('reactions', {}).get(i, 0.0))
+            breakdown[i] = {'R_factored': r_u}
+        return breakdown
+
+    gamma_d = float(load_settings.get('gamma_D', 1.4))
+    gamma_l = float(load_settings.get('gamma_L', 1.7))
+    dead_loads = [dict(l) for l in loads if str(l.get('category', 'D')).upper() != 'L']
+    live_loads = [dict(l) for l in loads if str(l.get('category', 'D')).upper() == 'L']
+
+    res_d = _solve_factored_beam(spans, dead_loads, cantilevers, end_supports)
+    res_l = _solve_factored_beam(spans, live_loads, cantilevers, end_supports)
+    r_d_map = res_d.get('reactions', {})
+    r_l_map = res_l.get('reactions', {})
+
+    for i in range(1, NS + 2):
+        r_d = float(r_d_map.get(i, 0.0))
+        r_l = float(r_l_map.get(i, 0.0))
+        r_u = float(res.get('reactions', {}).get(i, 0.0))
+        entry = {
+            'R_dead': r_d,
+            'R_live_all': r_l,
+            'R_service_total': r_d + r_l,
+            'R_factored': r_u,
+        }
+        if is_env:
+            r_ult_max = float(res.get('reactions_max', {}).get(i, r_u))
+            r_ult_min = float(res.get('reactions_min', {}).get(i, r_u))
+            entry['R_ult_max'] = r_ult_max
+            entry['R_ult_min'] = r_ult_min
+            if abs(gamma_l) > 1e-12:
+                entry['R_live_max'] = (r_ult_max - gamma_d * r_d) / gamma_l
+                entry['R_live_min'] = (r_ult_min - gamma_d * r_d) / gamma_l
+            else:
+                entry['R_live_max'] = 0.0
+                entry['R_live_min'] = 0.0
+        breakdown[i] = entry
+    return breakdown
+
+
 def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
     """Solve continuous beam using Slope-Deflection Method (single-case or Envelope)."""
     if end_supports is None:
@@ -485,9 +532,17 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
     is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
     env_on = bool(load_settings and load_settings.get('envelope_enabled', load_settings.get('enable_envelope', False)))
     if is_service and env_on:
-        return solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
-    factored_loads = get_factored_loads(loads, load_settings)
-    return _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
+        res = solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
+    else:
+        factored_loads = get_factored_loads(loads, load_settings)
+        res = _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
+    if res.get('solved', False):
+        res['reactions_breakdown'] = _compute_service_reaction_breakdown(
+            spans, loads, cantilevers, end_supports, load_settings, res
+        )
+    else:
+        res['reactions_breakdown'] = {}
+    return res
 
 
 def generate_calculation_report(spans, loads, cantilevers, end_supports, section_properties, analysis_results, load_settings=None):

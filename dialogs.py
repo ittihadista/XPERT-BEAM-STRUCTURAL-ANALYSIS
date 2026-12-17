@@ -590,3 +590,155 @@ class PrintOptionsDialog(QDialog):
 
     def orientation(self):
         return 'portrait' if self.cmb_orient.currentIndex() == 1 else 'landscape'
+
+
+class PointLoadDialog(QDialog):
+    """Unified point load input dialog supporting Service (D + L) and Factored modes."""
+    def __init__(self, total_length, is_service=False, parent=None):
+        super().__init__(parent)
+        self.total_length = float(total_length)
+        self.is_service = bool(is_service)
+        self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - Add Point Load")
+        self.setFixedSize(400, 230 if self.is_service else 190)
+
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+
+        self.spin_x = QDoubleSpinBox()
+        self.spin_x.setRange(0.0, max(self.total_length, 0.01))
+        self.spin_x.setDecimals(2)
+        self.spin_x.setSingleStep(0.5)
+        self.spin_x.setValue(round(self.total_length / 2.0, 2))
+        form.addRow(f"Position X (m) [0 to {self.total_length:.2f}]:", self.spin_x)
+
+        if self.is_service:
+            self.spin_pd = QDoubleSpinBox()
+            self.spin_pd.setRange(-10000.0, 10000.0)
+            self.spin_pd.setDecimals(2)
+            self.spin_pd.setSingleStep(5.0)
+            self.spin_pd.setValue(0.0)
+            form.addRow("Dead Load P_D (kN) [neg = upward]:", self.spin_pd)
+
+            self.spin_pl = QDoubleSpinBox()
+            self.spin_pl.setRange(-10000.0, 10000.0)
+            self.spin_pl.setDecimals(2)
+            self.spin_pl.setSingleStep(5.0)
+            self.spin_pl.setValue(0.0)
+            form.addRow("Live Load P_L (kN) [neg = upward]:", self.spin_pl)
+        else:
+            self.spin_pu = QDoubleSpinBox()
+            self.spin_pu.setRange(-10000.0, 10000.0)
+            self.spin_pu.setDecimals(2)
+            self.spin_pu.setSingleStep(5.0)
+            self.spin_pu.setValue(50.0)
+            form.addRow("Factored Load P_u (kN) [neg = upward]:", self.spin_pu)
+
+        layout.addLayout(form)
+        layout.addStretch()
+
+        btn_layout = QHBoxLayout()
+        btn_ok = QPushButton("Add Point Load")
+        btn_ok.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 16px;")
+        btn_ok.clicked.connect(self._on_accept)
+        btn_cancel = QPushButton("Cancel")
+        btn_cancel.clicked.connect(self.reject)
+        btn_layout.addStretch()
+        btn_layout.addWidget(btn_ok)
+        btn_layout.addWidget(btn_cancel)
+        layout.addLayout(btn_layout)
+        center_on_primary_screen(self)
+
+    def _on_accept(self):
+        if self.is_service:
+            if abs(self.spin_pd.value()) < 1e-9 and abs(self.spin_pl.value()) < 1e-9:
+                QMessageBox.warning(
+                    self, "Zero Load",
+                    "At least one of Dead Load (P_D) or Live Load (P_L) must be non-zero."
+                )
+                return
+        self.accept()
+
+    def get_values(self):
+        if self.is_service:
+            return {
+                'x': float(self.spin_x.value()),
+                'p_d': float(self.spin_pd.value()),
+                'p_l': float(self.spin_pl.value()),
+            }
+        return {
+            'x': float(self.spin_x.value()),
+            'p_u': float(self.spin_pu.value()),
+        }
+
+
+class SupportReactionDialog(QDialog):
+    """Popup showing Dead / Live / Service Total / Factored reaction breakdown for a support."""
+    def __init__(self, support_idx, support_x, support_type, breakdown_entry, load_settings, is_envelope=False, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"Support R{support_idx} Reaction Breakdown")
+        is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
+        self.setFixedSize(460, 290 if is_service else 190)
+
+        layout = QVBoxLayout(self)
+        hdr = QLabel(f"Support R{support_idx} (x = {support_x:.2f} m)  —  {support_type}")
+        hdr.setStyleSheet("font-size: 12pt; font-weight: bold; color: #003366;")
+        layout.addWidget(hdr)
+
+        box = QGroupBox("Reaction Breakdown")
+        box.setStyleSheet("QGroupBox { font-weight: bold; color: #003366; }")
+        form = QFormLayout(box)
+
+        if is_service:
+            gd = float(load_settings.get('gamma_D', 1.4))
+            gl = float(load_settings.get('gamma_L', 1.7))
+            r_d = float(breakdown_entry.get('R_dead', 0.0))
+            r_l = float(breakdown_entry.get('R_live_all', 0.0))
+            r_tot = float(breakdown_entry.get('R_service_total', r_d + r_l))
+            r_u = float(breakdown_entry.get('R_factored', 0.0))
+
+            lbl_d = QLabel(f"{r_d:.2f} kN")
+            lbl_d.setStyleSheet("font-weight: bold; color: #1a1a1a;")
+            form.addRow("Service Dead Reaction (R_D):", lbl_d)
+
+            if is_envelope:
+                rl_min = float(breakdown_entry.get('R_live_min', r_l))
+                rl_max = float(breakdown_entry.get('R_live_max', r_l))
+                lbl_l = QLabel(f"{r_l:.2f} kN  (Env Min: {rl_min:.2f} / Max: {rl_max:.2f} kN)")
+            else:
+                lbl_l = QLabel(f"{r_l:.2f} kN")
+            lbl_l.setStyleSheet("font-weight: bold; color: #1a1a1a;")
+            form.addRow("Service Live Reaction (R_L):", lbl_l)
+
+            lbl_tot = QLabel(f"{r_tot:.2f} kN")
+            lbl_tot.setStyleSheet("font-weight: bold; color: #003366;")
+            form.addRow("Total Service Reaction (R_D + R_L):", lbl_tot)
+
+            if is_envelope:
+                ru_min = float(breakdown_entry.get('R_ult_min', r_u))
+                ru_max = float(breakdown_entry.get('R_ult_max', r_u))
+                lbl_u = QLabel(f"{r_u:.2f} kN  (Min: {ru_min:.2f} / Max: {ru_max:.2f} kN)")
+            else:
+                lbl_u = QLabel(f"{r_u:.2f} kN")
+            lbl_u.setStyleSheet("font-weight: bold; color: #1b5e20;")
+            form.addRow(f"Factored Ultimate (γD={gd:.2f}, γL={gl:.2f}):", lbl_u)
+        else:
+            r_u = float(breakdown_entry.get('R_factored', 0.0))
+            lbl_u = QLabel(f"{r_u:.2f} kN")
+            lbl_u.setStyleSheet("font-weight: bold; color: #1b5e20;")
+            form.addRow("Factored Ultimate Reaction (R_u):", lbl_u)
+            note = QLabel("Note: Loads were entered directly as Factored loads.")
+            note.setStyleSheet("font-size: 9pt; color: #555555; font-style: italic;")
+            form.addRow(note)
+
+        layout.addWidget(box)
+        layout.addStretch()
+
+        btn_close = QPushButton("Close")
+        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 22px;")
+        btn_close.clicked.connect(self.accept)
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        btn_row.addWidget(btn_close)
+        btn_row.addStretch()
+        layout.addLayout(btn_row)
+        center_on_primary_screen(self)

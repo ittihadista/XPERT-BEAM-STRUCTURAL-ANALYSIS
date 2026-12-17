@@ -30,7 +30,8 @@ from canvas import MplCanvas
 from dialogs import (
     get_professional_icon, create_structural_icon,
     DisplaySettingsDialog, PropertiesDialog, AboutDialog,
-    DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog
+    DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog,
+    PointLoadDialog, SupportReactionDialog
 )
 
 
@@ -147,13 +148,16 @@ class StructuralAppUI(QMainWindow):
             lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 7px; font-weight: bold; font-size: 11pt; color: #002244;")
             box_layout.addWidget(lbl)
         left_layout.addWidget(group_box)
-        left_layout.addWidget(QLabel("Tip: Drag the divider between table & legend to resize; double-click cells to edit."))
+        tip_lbl = QLabel("Tip: Click any support on the diagram to inspect Dead/Live/Factored reactions; double-click cells to edit.")
+        tip_lbl.setWordWrap(True)
+        left_layout.addWidget(tip_lbl)
 
         main_splitter.addWidget(left_widget)
         self.canvas = MplCanvas(self, width=9, height=7, dpi=120)
         self.canvas.setMinimumWidth(420)
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.canvas.hover_callback = self.update_live_readout
+        self.canvas.support_click_callback = self.on_support_clicked
         main_splitter.addWidget(self.canvas)
         main_splitter.setStretchFactor(0, 0)
         main_splitter.setStretchFactor(1, 1)
@@ -840,25 +844,45 @@ class StructuralAppUI(QMainWindow):
             return None
         return 'L' if choice.startswith("Live") else 'D'
 
+    def on_support_clicked(self, support_idx, x_pos):
+        if not self.analysis_results.get('solved', False):
+            return
+        NS = len(self.spans)
+        c_left = float(self.cantilevers.get('left', 0.0))
+        c_right = float(self.cantilevers.get('right', 0.0))
+        if support_idx == 1 and self.end_supports.get('left', 'pinned') == 'fixed' and c_left == 0:
+            sup_type = "Fixed Support"
+        elif support_idx == NS + 1 and self.end_supports.get('right', 'pinned') == 'fixed' and c_right == 0:
+            sup_type = "Fixed Support"
+        else:
+            sup_type = "Pinned / Roller Support"
+        breakdown = self.analysis_results.get('reactions_breakdown', {}).get(support_idx, {})
+        is_env = bool(self.analysis_results.get('is_envelope', False))
+        SupportReactionDialog(
+            support_idx, x_pos, sup_type, breakdown,
+            self.load_settings, is_envelope=is_env, parent=self
+        ).exec()
+
     def add_point_load_dialog(self):
         if not self.spans:
             QMessageBox.warning(self, "Warning", "Please add at least one span before adding loads.")
             return
         total_len = self.cantilevers['left'] + sum(self.spans) + self.cantilevers['right']
-        cat = self._ask_load_category()
-        if cat is None:
-            return
-        x, ok1 = QInputDialog.getDouble(self, "Point Load", f"Load position from start (0 to {total_len:.2f} m):", total_len / 2, 0, total_len, 2)
-        if ok1:
-            val, ok2 = QInputDialog.getDouble(self, "Point Load", "Load magnitude (kN) [Use negative for upward]:", 50.0, -10000.0, 10000.0, 2)
-            if ok2:
-                self.save_history()
-                load_item = {'type': 'point', 'x': abs(x), 'val': val}
-                if self.load_settings.get('mode') == 'service':
-                    load_item['category'] = cat
-                self.loads.append(load_item)
-                self.run_vba_analysis_engine()
-                self.update_ui()
+        is_service = (self.load_settings.get('mode', 'factored') == 'service')
+        dlg = PointLoadDialog(total_len, is_service=is_service, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            vals = dlg.get_values()
+            x = abs(vals['x'])
+            self.save_history()
+            if is_service:
+                if abs(vals['p_d']) > 1e-9:
+                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'})
+                if abs(vals['p_l']) > 1e-9:
+                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'})
+            else:
+                self.loads.append({'type': 'point', 'x': x, 'val': vals['p_u']})
+            self.run_vba_analysis_engine()
+            self.update_ui()
 
     def add_dist_load_dialog(self):
         if not self.spans:

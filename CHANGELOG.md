@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.0] - 2026-12-17
+### Unified Point Load Dialog, Multi-Level Labels & Clickable Support Breakdown
+- **Unified Point Load Dialog (`dialogs.py`, `main.py`)**: Replaced the two-step `QInputDialog` flow with `PointLoadDialog`, allowing simultaneous entry of `Dead Load P_D` and `Live Load P_L` at a single `X` position in Service mode (committed in a single Undo step), or `Factored Load P_u` in Factored mode.
+- **Two-Level Non-Overlapping Point Load Labels (`canvas.py`)**: Placed Dead/Factored point load labels on Level 1 (`y = 0.71` / `0.98`) and Live (`[L]`) point load labels on Level 2 (`y = 1.08` / `1.34`) with expanded `ylim` headroom so co-located `D` and `L` labels never overlap or clip.
+- **Service Dead / Live / Factored Reaction Breakdown (`engine.py`)**: Added `reactions_breakdown` per support (`R_dead`, `R_live_all`, `R_service_total`, `R_factored`, plus `R_live_min`/`R_live_max` and `R_ult_min`/`R_ult_max` in Envelope mode).
+- **Clickable Supports Popup (`canvas.py`, `dialogs.py`, `main.py`)**: Connected `button_press_event` on `MplCanvas` to open `SupportReactionDialog` when clicking any support on the beam diagram, displaying the support's Dead, Live, Service Total, and Factored Ultimate reactions.
+- Bumped `APP_VERSION` in `engine.py` to `1.4.0`.
+
 ## [v1.3.3] - 2026-12-17
 ### Final Visual Polish, Recent Files Menu & About Dialog Layout
 - **Bounded SFD & BMD Baselines (`canvas.py`)**: Replaced `axhline(0)` with bounded line segments (`[0, total_length]`, `lw=1.0`) so baselines never overhang into horizontal padding.
