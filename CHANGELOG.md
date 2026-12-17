@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.1] - 2026-12-17
+### Envelope Visual Polish & Distributed Load Framing
+- **Individual Case Curves (`engine.py`, `canvas.py`)**: Stored `case_curves` in `solve_envelope_beam()` and plotted each load pattern case in a distinct color (`lw=0.9, alpha=0.75, zorder=3`) underneath the crisp governing outer envelope (`lw=2.0, zorder=4`).
+- **Full-Area Envelope Hatching (`canvas.py`)**: Filled (`alpha=0.16`) and hatched the entire governing SFD and BMD areas from `y = 0` to the outer positive/negative governing curves, eliminating hollow ribbon gaps.
+- **Distributed Load Framing (`canvas.py`)**: Added vertical closing border lines (`lw=1.4`) at both ends (`x1` and `x2`) of every distributed load segment matching the top horizontal border.
+- **Boundary SFD Label Fix (`canvas.py`)**: Prevented duplicate shear annotations at `x = 0` and `x = total_length` by skipping `v_left` at the left boundary and `v_right` at the right boundary.
+- Bumped `APP_VERSION` in `engine.py` to `1.3.1`.
+
 ## [v1.3.0] - 2026-12-17
 ### Envelope Analysis (Live Load Patterning)
 - **Pattern Case Generator & Envelope Solver (`engine.py`)**:

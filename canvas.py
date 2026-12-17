@@ -200,6 +200,8 @@ class MplCanvas(FigureCanvas):
                 seg_col = dist_load_hex if w >= 0 else '#e67e22'
                 self.axes_beam.fill_between([a, b], y_lo, y_hi, color=seg_col, alpha=0.25)
                 self.axes_beam.plot([a, b], [y_hi, y_hi], color=seg_col, lw=1.4)
+                self.axes_beam.plot([a, a], [y_lo, y_hi], color=seg_col, lw=1.4)
+                self.axes_beam.plot([b, b], [y_lo, y_hi], color=seg_col, lw=1.4)
                 self.axes_beam.plot([a, b], [y_lo, y_lo], color=seg_col, lw=0.8, alpha=0.5)
                 if w >= 0:
                     for x_a in xs_arr:
@@ -327,28 +329,39 @@ class MplCanvas(FigureCanvas):
         sfd_hatch_spacing = self.display_settings.get('sfd_hatch_spacing', 0.15)
         bmd_hatch_spacing = self.display_settings.get('bmd_hatch_spacing', 0.15)
 
+        case_palette = ['#2e7d32', '#6a1b9a', '#ef6c00', '#00838f', '#ad1457', '#4e342e', '#1565c0', '#827717']
+        case_curves = analysis_results.get('case_curves', [])
+
         if len(x_shear_full) > 0:
             if is_envelope:
                 v_max_arr = np.array(analysis_results.get('v_shear_max', v_shear_full))
                 v_min_arr = np.array(analysis_results.get('v_shear_min', v_shear_full))
-                self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0)
-                self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0)
-                self.axes_shear.fill_between(x_shear_full, v_min_arr, v_max_arr, color=sfd_hex, alpha=0.22)
+                v_pos = np.maximum(0.0, v_max_arr)
+                v_neg = np.minimum(0.0, v_min_arr)
+                self.axes_shear.fill_between(x_shear_full, 0, v_pos, color=sfd_hex, alpha=0.16)
+                self.axes_shear.fill_between(x_shear_full, 0, v_neg, color=sfd_hex, alpha=0.16)
                 if sfd_hatch_enabled:
-                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_max_arr, sfd_hex, sfd_hatch_spacing, y_lower=v_min_arr)
-                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0)
+                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_pos, sfd_hex, sfd_hatch_spacing)
+                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_neg, sfd_hex, sfd_hatch_spacing)
+                for idx_c, cc in enumerate(case_curves):
+                    c_col = case_palette[idx_c % len(case_palette)]
+                    self.axes_shear.plot(x_shear_full, cc['v'], color=c_col, lw=0.9, alpha=0.75, zorder=3)
+                self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0, zorder=4)
+                self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0, zorder=4)
+                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0, zorder=4)
                 for x_p in support_x:
                     idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
                     idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
                     vmax_l, vmin_l = v_max_arr[idx_l], v_min_arr[idx_l]
                     vmax_r, vmin_r = v_max_arr[idx_r], v_min_arr[idx_r]
-                    if abs(vmax_l) > 0.1 or abs(vmin_l) > 0.1:
+                    v_show_l = None
+                    if x_p > 1e-3 and (abs(vmax_l) > 0.1 or abs(vmin_l) > 0.1):
                         v_show_l = vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l
                         self.axes_shear.annotate(f'{v_show_l:.1f}', (x_p, v_show_l), textcoords="offset points", xytext=(-4, 4 if v_show_l >= 0 else -11),
                                                  ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
-                    if abs(vmax_r) > 0.1 or abs(vmin_r) > 0.1:
+                    if x_p < total_length - 1e-3 and (abs(vmax_r) > 0.1 or abs(vmin_r) > 0.1):
                         v_show_r = vmax_r if abs(vmax_r) >= abs(vmin_r) else vmin_r
-                        if abs(v_show_r - (vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l)) > 0.5 or x_p == support_x[0]:
+                        if v_show_l is None or abs(v_show_r - v_show_l) > 0.5:
                             self.axes_shear.annotate(f'{v_show_r:.1f}', (x_p, v_show_r), textcoords="offset points", xytext=(4, 4 if v_show_r >= 0 else -11),
                                                      ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
             else:
@@ -363,10 +376,11 @@ class MplCanvas(FigureCanvas):
                     idx_left = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
                     idx_right = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
                     v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
-                    if abs(v_left) > 0.1:
+                    has_left = (x_p > 1e-3 and abs(v_left) > 0.1)
+                    if has_left:
                         self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left >= 0 else -11),
                                                  ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
-                    if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
+                    if x_p < total_length - 1e-3 and abs(v_right) > 0.1 and (not has_left or abs(v_right - v_left) > 0.5):
                         self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
                                                  ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
 
@@ -381,12 +395,19 @@ class MplCanvas(FigureCanvas):
                 m_min_arr = np.array(analysis_results.get('m_moment_min', m_moment_full))
                 plot_m_max = -m_max_arr
                 plot_m_min = -m_min_arr
-                self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0)
-                self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0)
-                self.axes_moment.fill_between(x_moment_full, plot_m_max, plot_m_min, color=bmd_hex, alpha=0.22)
+                plot_hog = np.maximum(0.0, plot_m_min)
+                plot_sag = np.minimum(0.0, plot_m_max)
+                self.axes_moment.fill_between(x_moment_full, 0, plot_hog, color=bmd_hex, alpha=0.16)
+                self.axes_moment.fill_between(x_moment_full, 0, plot_sag, color=bmd_hex, alpha=0.16)
                 if bmd_hatch_enabled:
-                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m_min, bmd_hex, bmd_hatch_spacing, y_lower=plot_m_max)
-                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0)
+                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_hog, bmd_hex, bmd_hatch_spacing)
+                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_sag, bmd_hex, bmd_hatch_spacing)
+                for idx_c, cc in enumerate(case_curves):
+                    c_col = case_palette[idx_c % len(case_palette)]
+                    self.axes_moment.plot(x_moment_full, -np.array(cc['m']), color=c_col, lw=0.9, alpha=0.75, zorder=3)
+                self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0, zorder=4)
+                self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0, zorder=4)
+                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0, zorder=4)
 
                 for i, x_supp in enumerate(support_x):
                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))

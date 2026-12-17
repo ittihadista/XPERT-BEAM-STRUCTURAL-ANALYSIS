@@ -1,7 +1,7 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 APP_TAG = "Beta"
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
@@ -414,6 +414,7 @@ def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_setti
     reactions_max, reactions_min = {}, {}
     mus_max, mus_min = None, None
     case_names = []
+    case_curves = []
 
     for case_name, active_set, segments in pattern_cases:
         case_loads = _filter_loads_for_pattern(loads, active_set, segments, gamma_d, gamma_l)
@@ -421,6 +422,11 @@ def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_setti
         if not res.get('solved', False):
             continue
         case_names.append(case_name)
+        case_curves.append({
+            'name': case_name,
+            'v': list(res['v_shear_full']),
+            'm': list(res['m_moment_full']),
+        })
         vx = np.array(res['v_shear_full'])
         mx = np.array(res['m_moment_full'])
         if x_grid is None:
@@ -468,6 +474,7 @@ def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_setti
         'Mus_max': mus_max,
         'Mus_min': mus_min,
         'envelope_cases': case_names,
+        'case_curves': case_curves,
     }
 
 
