@@ -20,10 +20,11 @@ matplotlib.use('QtAgg')
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 import matplotlib.lines as mlines
+from matplotlib.patches import Polygon
 from matplotlib.transforms import blended_transform_factory
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.0.0-beta"
+APP_VERSION = "1.0.1"
 APP_TAG = "Beta"
 
 # ==============================================================================
@@ -583,22 +584,33 @@ class MplCanvas(FigureCanvas):
         support_x = [c_left]
         for L in spans: support_x.append(support_x[-1] + float(L))
 
-        self.axes_beam.plot([0, total_length], [0, 0], color='black', lw=4)
+        self.axes_beam.plot([0, total_length], [0, 0], color='black', lw=4, zorder=3)
         if spans:
-            self.axes_beam.plot(support_x, np.zeros_like(support_x), '^', color='#003366', ms=12)
+            half_w = max(total_length * 0.014, 0.07)
+            tri_top, tri_bot = -0.02, -0.22
+            hatch_bot = -0.30
+            for sx in support_x:
+                tri = Polygon(
+                    [(sx, tri_top), (sx - half_w, tri_bot), (sx + half_w, tri_bot)],
+                    closed=True, facecolor='#1e88e5', edgecolor='black', linewidth=1.2, zorder=4
+                )
+                self.axes_beam.add_patch(tri)
+                self.axes_beam.plot([sx - half_w * 1.35, sx + half_w * 1.35], [tri_bot, tri_bot],
+                                    color='black', lw=1.2, zorder=4)
+                for hx in np.linspace(sx - half_w * 1.0, sx + half_w * 1.2, 4):
+                    self.axes_beam.plot([hx, hx - half_w * 0.45], [tri_bot, hatch_bot],
+                                        color='black', lw=0.9, zorder=4)
 
         if c_left > 0:
-            self.axes_beam.text(c_left / 2.0, -0.38, f'LC = {c_left}m', ha='center', va='center', fontsize=10, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.2', fc='white', ec='none', alpha=0.85))
+            self.axes_beam.text(c_left / 2.0, -0.40, f'LC = {c_left}m', ha='center', va='center', fontsize=8.5, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.18', fc='white', ec='none', alpha=0.85))
         curr_pos = c_left
         for i in range(len(spans)):
-            self.axes_beam.text(curr_pos + spans[i] / 2.0, -0.38, f'L{i+1} = {spans[i]}m', ha='center', va='center', fontsize=10, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.2', fc='white', ec='none', alpha=0.85))
+            self.axes_beam.text(curr_pos + spans[i] / 2.0, -0.40, f'L{i+1} = {spans[i]}m', ha='center', va='center', fontsize=8.5, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.18', fc='white', ec='none', alpha=0.85))
             curr_pos += spans[i]
         if c_right > 0:
-            self.axes_beam.text(support_x[-1] + c_right / 2.0, -0.38, f'RC = {c_right}m', ha='center', va='center', fontsize=10, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.2', fc='white', ec='none', alpha=0.85))
+            self.axes_beam.text(support_x[-1] + c_right / 2.0, -0.40, f'RC = {c_right}m', ha='center', va='center', fontsize=8.5, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.18', fc='white', ec='none', alpha=0.85))
 
-        pos_load_hex = self.display_settings.get('pos_load_color', "#1b5e20")
-        pos_load_hatch = self.display_settings.get('pos_load_hatch_enabled', True)
-        _load_hatch_pat = self.display_settings.get('load_hatch_pattern', '|')
+        dist_load_hex = "#6b8e23"
 
         # ---- merged net distributed-load profile (signed, value-scaled) ----
         profile = compute_net_load_profile(loads, total_length)
@@ -609,9 +621,7 @@ class MplCanvas(FigureCanvas):
         _max_abs = max(_net_max_pos, -_net_max_neg, 1e-9)
         _h_per_unit = (0.60 / _max_abs) if profile else 1.0   # slimmer net bars ~0.60
 
-        # ---- point loads: tag + VALUE on the beam, with edge-aware alignment ----
-        # The arrow stays vertical (text x == load x); only horizontal anchor
-        # flips near the ends so the full "Pn = v kN" string never gets clipped.
+        # ---- point loads: thin crisp red arrows (downward) / orange (upward) ----
         _pt_n = 0
         _edge_margin = max(0.12 * total_length, 0.4)
         for load in loads:
@@ -621,22 +631,22 @@ class MplCanvas(FigureCanvas):
                 over_dist = any(float(d['x1']) - 1e-9 <= x <= float(d['x2']) + 1e-9
                                 for d in loads if d['type'] == 'dist')
                 text_y_offset = 1.05 if over_dist else 0.75
-                color = pos_load_hex if val >= 0 else '#f39c12'
-                edge = '#0d3b13' if val >= 0 else '#d35400'
+                color = '#d32f2f' if val >= 0 else '#e67e22'
                 if x <= _edge_margin:
                     ha_pt = 'left'
                 elif x >= total_length - _edge_margin:
                     ha_pt = 'right'
                 else:
                     ha_pt = 'center'
-                self.axes_beam.annotate(f'P{_pt_n} = {val} kN', xy=(x, 0.05),
-                                        xytext=(x, text_y_offset if val >= 0 else -1.15),
-                                        arrowprops=dict(facecolor=color, edgecolor=edge,
-                                                        shrink=0.03, width=2.2, headwidth=8),
-                                        ha=ha_pt, fontsize=10, color=color, fontweight='bold')
+                self.axes_beam.annotate(
+                    f'P{_pt_n} = {val} kN', xy=(x, 0.04),
+                    xytext=(x, text_y_offset if val >= 0 else -1.15),
+                    arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
+                                    color=color, lw=1.6),
+                    ha=ha_pt, fontsize=9.0, color=color, fontweight='bold'
+                )
 
-        # ---- distributed loads: cumulative SIGNED stacked segments ----
-        # Segment height proportional to its value; total column = algebraic NET.
+        # ---- distributed loads: clean olive-green fill, thin border & arrows ----
         for iv in profile:
             a, b, net, contribs = iv['x0'], iv['x1'], iv['net'], iv['contribs']
             if not contribs:
@@ -645,32 +655,26 @@ class MplCanvas(FigureCanvas):
             xs_arr = [(a + b) / 2.0] if span < 0.12 else \
                      np.linspace(a + 0.05, b - 0.05, max(3, int(span * 2)))
             acc = 0.0
-            for (w, col) in contribs:
+            for (w, _col) in contribs:
                 lo = acc; acc += w; hi = acc
                 y_lo = lo * _h_per_unit; y_hi = hi * _h_per_unit
-                if pos_load_hatch and _load_hatch_pat:
-                    self.axes_beam.fill_between([a, b], y_lo, y_hi, color=col, alpha=0.30,
-                                                hatch=_load_hatch_pat, edgecolor=col, linewidth=0)
-                else:
-                    self.axes_beam.fill_between([a, b], y_lo, y_hi, color=col, alpha=0.30)
-                self.axes_beam.plot([a, b], [y_hi, y_hi], color=col, lw=1.6)
-                self.axes_beam.plot([a, b], [y_lo, y_lo], color=col, lw=0.8, alpha=0.5)
-                seg_col = col if w >= 0 else '#f39c12'
+                seg_col = dist_load_hex if w >= 0 else '#e67e22'
+                self.axes_beam.fill_between([a, b], y_lo, y_hi, color=seg_col, alpha=0.25)
+                self.axes_beam.plot([a, b], [y_hi, y_hi], color=seg_col, lw=1.4)
+                self.axes_beam.plot([a, b], [y_lo, y_lo], color=seg_col, lw=0.8, alpha=0.5)
                 if w >= 0:   # downward arrows: head at lower edge (toward beam)
                     for x_a in xs_arr:
                         self.axes_beam.annotate('', xy=(x_a, y_lo + 0.02), xytext=(x_a, y_hi),
-                                                arrowprops=dict(arrowstyle="->", color=seg_col, lw=1.2))
+                                                arrowprops=dict(arrowstyle="->", color=seg_col, lw=0.9))
                 else:        # upward arrows: head at upper edge
                     for x_a in xs_arr:
                         self.axes_beam.annotate('', xy=(x_a, y_hi - 0.02), xytext=(x_a, y_lo),
-                                                arrowprops=dict(arrowstyle="->", color=seg_col, lw=1.2))
+                                                arrowprops=dict(arrowstyle="->", color=seg_col, lw=0.9))
             net_y = net * _h_per_unit
-            # single contributor -> label takes that segment's own color (no clash);
-            # superposition -> gold, so overlapping zones are instantly obvious.
-            lab_col = contribs[0][1] if len(contribs) == 1 else "#b8860b"
+            lab_col = (dist_load_hex if net >= 0 else '#e67e22') if len(contribs) == 1 else "#b8860b"
             self.axes_beam.text((a + b) / 2.0, net_y + (0.10 if net >= 0 else -0.10),
                                 f'w = {net:.1f} kN/m', ha='center',
-                                va='bottom' if net >= 0 else 'top', fontsize=9.5,
+                                va='bottom' if net >= 0 else 'top', fontsize=8.5,
                                 color=lab_col, fontweight='bold',
                                 bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
 
@@ -678,12 +682,16 @@ class MplCanvas(FigureCanvas):
         if spans and analysis_results.get('solved', False):
             for i, x in enumerate(support_x):
                 r_val = float(reactions.get(i+1, 0.0))
-                color = 'darkgreen' if r_val >= 0 else 'darkred'
-                self.axes_beam.text(x, -0.85, f'R{i+1} = {r_val:.2f} kN', ha='center', va='center', color=color, fontsize=10, fontweight='bold', bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+                color = '#1b5e20' if r_val >= 0 else '#c62828'
+                self.axes_beam.text(x, -0.96, f'R{i+1} = {r_val:.2f} kN', ha='center', va='center', color=color, fontsize=8.5, fontweight='bold', bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
                 if r_val >= 0:
-                    self.axes_beam.annotate('', xy=(x, -0.22), xytext=(x, -0.70), arrowprops=dict(facecolor=color, edgecolor=color, shrink=0.0, width=2.2, headwidth=7.5))
+                    self.axes_beam.annotate('', xy=(x, -0.34), xytext=(x, -0.82),
+                                            arrowprops=dict(arrowstyle="-|>,head_length=0.50,head_width=0.28",
+                                                            color=color, lw=1.5))
                 else:
-                    self.axes_beam.annotate('', xy=(x, -0.70), xytext=(x, -0.22), arrowprops=dict(facecolor=color, edgecolor=color, shrink=0.0, width=2.2, headwidth=7.5))
+                    self.axes_beam.annotate('', xy=(x, -0.82), xytext=(x, -0.34),
+                                            arrowprops=dict(arrowstyle="-|>,head_length=0.50,head_width=0.28",
+                                                            color=color, lw=1.5))
 
         beam_name = os.path.splitext(os.path.basename(self.parent_window.current_file_path))[0] if self.parent_window and getattr(self.parent_window, 'current_file_path', None) else "B1"
         self.axes_beam.text(0.0, 1.08, f"Analysis of {beam_name}", transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
@@ -780,12 +788,12 @@ class MplCanvas(FigureCanvas):
                 v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
                 if abs(v_left) > 0.1:
                     self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left>=0 else -11),
-                                             ha='right', fontsize=9.0, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+                                             ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
                 if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
                     self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right>=0 else -11),
-                                             ha='left', fontsize=9.0, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+                                             ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
 
-        self.axes_shear.axhline(0, color='black', lw=1.2)
+        self.axes_shear.axhline(0, color=sfd_hex, lw=1.3)
         self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
         self.axes_shear.yaxis.set_visible(False); self.axes_shear.tick_params(labelbottom=False, bottom=False)
 
@@ -803,7 +811,7 @@ class MplCanvas(FigureCanvas):
                 plot_y = plot_m[idx]
                 offset_y = 5 if plot_y >= 0 else -12
                 self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
-                                          ha='center', fontsize=9.0, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+                                          ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
 
             for s_i in range(len(spans)):
                 s_st, s_en = support_x[s_i], support_x[s_i + 1]
@@ -815,14 +823,14 @@ class MplCanvas(FigureCanvas):
                     if max_m > 1e-2:
                         plot_y_peak = -max_m
                         self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
-                                                  ha='center', fontsize=9.0, fontweight='bold', color=bmd_hex,
+                                                  ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
                                                   bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
 
             y_min_cur, y_max_cur = self.axes_moment.get_ylim()
             span_y = max(abs(y_max_cur - y_min_cur), 1.0)
             self.axes_moment.set_ylim(min(y_min_cur, 0.0) - 0.22 * span_y, max(y_max_cur, 0.0) + 0.18 * span_y)
 
-        self.axes_moment.axhline(0, color='black', lw=1.2)
+        self.axes_moment.axhline(0, color=bmd_hex, lw=1.3)
         self.axes_moment.text(0.0, 1.15, 'Bending Moment Diagram - BMD (kN.m)', transform=self.axes_moment.transAxes, fontsize=9.0, fontweight='bold')
         self.axes_moment.yaxis.set_visible(False)
 
