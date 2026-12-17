@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.0-beta"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left and right cantilevers, point loads, and distributed loads, interactive SFD/BMD visualization, live cursor readout, detailed calculation reports, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.1.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, point loads, and distributed loads, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
 
 ---
 
@@ -38,14 +38,14 @@ XPERT BEAM STRUCTURAL ANALYSIS/
    - `draw_results()`: Renders supports, cantilevers, loads, reaction arrows, drop lines, zero-shear/max-moment markers, SFD, BMD, and custom hatching (`draw_custom_hatch()`).
    - `on_mouse_move()`: Live cursor tracking for `(x, V, M)` readout.
 4. **Main Window & Solver (`StructuralAppUI`, `L874–1743`)**:
-   - Editable data table (`self.table`) synced with `self.spans`, `self.loads`, and `self.cantilevers`.
+   - Editable data table (`self.table`) synced with `self.spans`, `self.loads`, `self.cantilevers`, and `self.end_supports` (`'pinned'` or `'fixed'`, mutually exclusive with cantilevers on the same end).
    - `extract_span_data()`: Maps global coordinates (including `c_left` offset) into span-local load arrays `W1`, `P1` and cantilever end actions `CL_m`, `CL_f`, `CR_m`, `CR_f`.
    - `run_vba_analysis_engine()`: Slope-Deflection solver:
      - Computes relative stiffnesses `K2[i] = II2[i] / L[i]` (currently uniform `II2[i] = 1.0`).
      - Computes Fixed-End Moments (`FL[i]`, `FR[i]`) for distributed and point loads.
-     - Assembles tridiagonal joint-equilibrium matrix (`D`, `E`, `F`) and solves for joint rotations `R_rot` via Thomas algorithm.
+     - Assembles tridiagonal joint-equilibrium matrix (`D`, `E`, `F`), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, and solves for joint rotations `R_rot` via Thomas algorithm.
      - Evaluates member end moments (`ML`, `MR`), support moments (`Mus`), and support reactions (`RA`).
-     - Samples `v_full` and `m_full` across `x_full` (500 to 25,000 points) by integrating reactions and applied loads from left to right.
+     - Samples `v_full` and `m_full` across `x_full` (500 to 25,000 points) by integrating fixed-end moments (if `left_fixed`), reactions, and applied loads from left to right.
 
 ---
 
@@ -73,7 +73,9 @@ Any agent modifying the solver, load extraction, report generator, or diagram pl
    - Member end moments:
      - `ML[i] = (4*theta_i + 2*theta_{i+1})*K[i] + FL[i]`
      - `MR[i] = (2*theta_i + 4*theta_{i+1})*K[i] - FR[i]`
-   - Cantilever moments at exterior supports: `Mus[1] = -CL_m`, `Mus[NS+1] = -CR_m`.
+   - Cantilever / fixed-end moments at exterior supports:
+     - Left: `Mus[1] = -ML[1]` if `left_fixed` else `-CL_m`
+     - Right: `Mus[NS+1] = MR[NS]` if `right_fixed` else `-CR_m`
 
 ---
 

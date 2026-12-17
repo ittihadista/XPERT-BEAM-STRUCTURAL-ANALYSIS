@@ -4,6 +4,19 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.1.0] - 2026-12-17
+### Visual, Theme & Responsive UI Fixes
+- **Strictly Vertical Point Load Arrows**: Decoupled point load arrow shafts (`xytext=(x, y_top)` with empty text) from edge-aware `ax.text(...)` labels, and added `2.5%` horizontal `xlim` padding so loads/supports at `x=0` and `x=total_length` are never clipped.
+- **Aspect-Ratio-Independent Support Symbols**: Computed `dx_per_dy` from figure dimensions and axes bounds so pinned/roller triangles and fixed-wall symbols remain crisp and proportional regardless of beam length.
+- **Forced Light Theme**: Configured `Fusion` style with an explicit light `QPalette` at startup to ignore OS Dark Mode.
+- **Responsive UI Layout**: Replaced rigid table/panel widths with `setMinimumWidth`, `QSizePolicy`, `Interactive` header resizing, and dynamic initial splitter proportions (~26% left panel / ~74% canvas) for lower resolutions (1366x768, 1280x720).
+
+### End Fixed Supports
+- **Data Model, Undo & Persistence**: Added `end_supports` (`{'left': 'pinned'|'fixed', 'right': 'pinned'|'fixed'}`) to `StructuralAppUI`, `save_history()`, `undo_action()`, `clear_all()`, `file_save()`, and `file_open()` (backward-compatible default `'pinned'`).
+- **UI & Conflict Handling**: Added **Add Fixed Support** to `Edit` menu and toolbar (`fixed_support` SVG icon), table rows for active fixed supports (deletable via Delete Selected Item), and mutual confirmation prompts when replacing an existing Cantilever ↔ Fixed Support on the same end.
+- **Slope-Deflection Solver & Report**: Enforced $\theta_1 = 0$ / $\theta_{NS+1} = 0$ in `run_vba_analysis_engine()`, updated `Mus` and `m_moment_full` integration for fixed-end moments, added fixed-wall rendering in `MplCanvas.draw_results()`, and documented end support conditions in `show_detailed_calculation_report()`.
+- Bumped `APP_VERSION` in `main.py` to `1.1.0`.
+
 ## [v1.0.1] - 2026-12-17
 ### Visual & Diagram Styling Upgrade
 - **Support Symbols**: Replaced overlapping `^` markers with sky-blue (`#1e88e5`) structural support triangles with black outline (`lw=1.2`) strictly underneath `y = 0`, including horizontal ground line and 4 diagonal ground hatch lines.

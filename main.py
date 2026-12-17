@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QTableWidgetItem, QLabel, QInputDialog, QMessageBox,
                              QDialog, QTextEdit, QFileDialog, QPushButton, QSizePolicy, 
                              QHeaderView, QGroupBox, QLineEdit, QFormLayout, QComboBox, QColorDialog, QCheckBox, QScrollArea)
-from PyQt6.QtGui import QAction, QKeySequence, QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon, QPageSize, QPageLayout
+from PyQt6.QtGui import QAction, QKeySequence, QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon, QPageSize, QPageLayout, QPalette
 from PyQt6.QtCore import Qt, QStandardPaths, QPoint, QByteArray, QSize, QSettings
 from PyQt6.QtPrintSupport import QPrinter, QPrintPreviewDialog
 
@@ -24,7 +24,7 @@ from matplotlib.patches import Polygon
 from matplotlib.transforms import blended_transform_factory
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.1.0"
 APP_TAG = "Beta"
 
 # ==============================================================================
@@ -38,6 +38,7 @@ def get_professional_icon(icon_type, color="#003366"):
         "save_as": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/><path d="M15.5 16.5l3-3 2 2-3 3h-2z"/></svg>',
         "span": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="10" x2="21" y2="10" stroke-width="2.5"/><polygon points="5,10 8,10 6.5,14" fill="{color}" opacity="0.4"/><polygon points="16,10 19,10 17.5,14" fill="{color}" opacity="0.4"/><line x1="5" y1="14" x2="8" y2="14"/><line x1="16" y1="14" x2="19" y2="14"/></svg>',
         "cantilever": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><rect x="2" y="8" width="3" height="8" fill="{color}" opacity="0.3"/><line x1="2" y1="8" x2="2" y2="16"/><line x1="5" y1="8" x2="5" y2="16"/><line x1="2" y1="10" x2="5" y2="10"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="2" y1="14" x2="5" y2="14"/></svg>',
+        "fixed_support": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="4" x2="8" y2="20" stroke-width="2.8"/><line x1="8" y1="12" x2="20" y2="12" stroke-width="2.4"/><line x1="4" y1="6" x2="8" y2="4"/><line x1="4" y1="10" x2="8" y2="8"/><line x1="4" y1="14" x2="8" y2="12"/><line x1="4" y1="18" x2="8" y2="16"/><line x1="4" y1="22" x2="8" y2="20"/></svg>',
         "point_load": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14"/><path d="M8 14l4 6 4-6"/></svg>',
         "dist_load": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="5" y1="6" x2="5" y2="14"/><path d="M3 14l2-2 2 2"/><line x1="9" y1="6" x2="9" y2="14"/><path d="M7 14l2-2 2 2"/><line x1="13" y1="6" x2="13" y2="14"/><path d="M11 14l2-2 2 2"/><line x1="17" y1="6" x2="17" y2="14"/><path d="M15 14l2-2 2 2"/></svg>',
         "properties": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" fill="{color}" opacity="0.2"/><rect x="6" y="4" width="12" height="16"/><line x1="3" y1="4" x2="3" y2="20"/><line x1="21" y1="4" x2="21" y2="20"/><line x1="3" y1="4" x2="6" y2="4"/><line x1="3" y1="20" x2="6" y2="20"/><line x1="18" y1="4" x2="21" y2="4"/><line x1="18" y1="20" x2="21" y2="20"/></svg>',
@@ -538,6 +539,7 @@ class MplCanvas(FigureCanvas):
         self.analysis_results = {'solved': False}
         self.spans, self.loads = [], []
         self.cantilevers = {'left': 0.0, 'right': 0.0}
+        self.end_supports = {'left': 'pinned', 'right': 'pinned'}
         self.parent_window = parent
         self.display_settings = {
             'sfd_color': "#1f77b4", 'sfd_hatch_enabled': True, 'sfd_hatch_spacing': 0.15, 'sfd_hatch_style': "Medium (0.15 m)",
@@ -565,8 +567,11 @@ class MplCanvas(FigureCanvas):
                       color=color, linewidth=0.8, alpha=0.5)
             current_x += spacing
 
-    def draw_results(self, spans, loads, cantilevers, analysis_results):
+    def draw_results(self, spans, loads, cantilevers, analysis_results, end_supports=None):
         self.spans, self.loads, self.cantilevers, self.analysis_results = spans, loads, cantilevers, analysis_results
+        if end_supports is None:
+            end_supports = getattr(self, 'end_supports', {'left': 'pinned', 'right': 'pinned'})
+        self.end_supports = dict(end_supports)
         fig = self.figure; fig.clf()
         self.axes_beam = fig.add_subplot(311)
         self.axes_shear = fig.add_subplot(312, sharex=self.axes_beam)
@@ -581,25 +586,59 @@ class MplCanvas(FigureCanvas):
 
         c_left, c_right = float(cantilevers['left']), float(cantilevers['right'])
         total_length = c_left + sum(spans) + c_right
+        x_pad = max(0.025 * total_length, 0.05)
+        x_min_lim, x_max_lim = -x_pad, total_length + x_pad
         support_x = [c_left]
         for L in spans: support_x.append(support_x[-1] + float(L))
 
+        # Pre-compute distributed load bounds so axes_beam ylim & aspect ratio are known before drawing supports
+        profile = compute_net_load_profile(loads, total_length)
+        _net_max_pos = 0.0; _net_max_neg = 0.0
+        for iv in profile:
+            if iv['net'] > _net_max_pos: _net_max_pos = iv['net']
+            if iv['net'] < _net_max_neg: _net_max_neg = iv['net']
+        _max_abs = max(_net_max_pos, -_net_max_neg, 1e-9)
+        _h_per_unit = (0.60 / _max_abs) if profile else 1.0   # slimmer net bars ~0.60
+        _top = max(1.45, _net_max_pos * _h_per_unit + 0.55)
+        _bot = min(-1.35, _net_max_neg * _h_per_unit - 0.45)
+
+        self.axes_beam.set_xlim(x_min_lim, x_max_lim)
+        self.axes_beam.set_ylim(_bot, _top)
+        fig_w_in, fig_h_in = fig.get_size_inches()
+        ax_box = self.axes_beam.get_position()
+        ax_w_in = max(fig_w_in * ax_box.width, 0.5)
+        ax_h_in = max(fig_h_in * ax_box.height, 0.5)
+        dx_per_dy = ((x_max_lim - x_min_lim) / ax_w_in) / ((_top - _bot) / ax_h_in)
+
         self.axes_beam.plot([0, total_length], [0, 0], color='black', lw=4, zorder=3)
         if spans:
-            half_w = max(total_length * 0.014, 0.07)
+            half_w = 0.14 * dx_per_dy
             tri_top, tri_bot = -0.02, -0.22
             hatch_bot = -0.30
-            for sx in support_x:
-                tri = Polygon(
-                    [(sx, tri_top), (sx - half_w, tri_bot), (sx + half_w, tri_bot)],
-                    closed=True, facecolor='#1e88e5', edgecolor='black', linewidth=1.2, zorder=4
-                )
-                self.axes_beam.add_patch(tri)
-                self.axes_beam.plot([sx - half_w * 1.35, sx + half_w * 1.35], [tri_bot, tri_bot],
-                                    color='black', lw=1.2, zorder=4)
-                for hx in np.linspace(sx - half_w * 1.0, sx + half_w * 1.2, 4):
-                    self.axes_beam.plot([hx, hx - half_w * 0.45], [tri_bot, hatch_bot],
-                                        color='black', lw=0.9, zorder=4)
+            left_is_fixed = (self.end_supports.get('left', 'pinned') == 'fixed' and c_left == 0)
+            right_is_fixed = (self.end_supports.get('right', 'pinned') == 'fixed' and c_right == 0)
+            for idx_s, sx in enumerate(support_x):
+                is_left_fixed = (idx_s == 0 and left_is_fixed)
+                is_right_fixed = (idx_s == len(support_x) - 1 and right_is_fixed)
+                if is_left_fixed or is_right_fixed:
+                    wall_h = 0.26
+                    wall_w = 0.13 * dx_per_dy
+                    self.axes_beam.plot([sx, sx], [-wall_h, wall_h], color='black', lw=2.6, zorder=5)
+                    dir_sign = -1.0 if is_left_fixed else 1.0
+                    for hy in np.linspace(-wall_h + 0.04, wall_h - 0.04, 6):
+                        self.axes_beam.plot([sx, sx + dir_sign * wall_w], [hy, hy - 0.08 * dir_sign * (-1.0 if is_left_fixed else 1.0)],
+                                            color='#333333', lw=1.0, zorder=4)
+                else:
+                    tri = Polygon(
+                        [(sx, tri_top), (sx - half_w, tri_bot), (sx + half_w, tri_bot)],
+                        closed=True, facecolor='#1e88e5', edgecolor='black', linewidth=1.1, zorder=4
+                    )
+                    self.axes_beam.add_patch(tri)
+                    self.axes_beam.plot([sx - half_w * 1.35, sx + half_w * 1.35], [tri_bot, tri_bot],
+                                        color='black', lw=1.1, zorder=4)
+                    for hx in np.linspace(sx - half_w * 1.0, sx + half_w * 1.2, 4):
+                        self.axes_beam.plot([hx, hx - half_w * 0.45], [tri_bot, hatch_bot],
+                                            color='black', lw=0.9, zorder=4)
 
         if c_left > 0:
             self.axes_beam.text(c_left / 2.0, -0.40, f'LC = {c_left}m', ha='center', va='center', fontsize=8.5, fontweight='bold', color='#333333', bbox=dict(boxstyle='round,pad=0.18', fc='white', ec='none', alpha=0.85))
@@ -612,25 +651,16 @@ class MplCanvas(FigureCanvas):
 
         dist_load_hex = "#6b8e23"
 
-        # ---- merged net distributed-load profile (signed, value-scaled) ----
-        profile = compute_net_load_profile(loads, total_length)
-        _net_max_pos = 0.0; _net_max_neg = 0.0
-        for iv in profile:
-            if iv['net'] > _net_max_pos: _net_max_pos = iv['net']
-            if iv['net'] < _net_max_neg: _net_max_neg = iv['net']
-        _max_abs = max(_net_max_pos, -_net_max_neg, 1e-9)
-        _h_per_unit = (0.60 / _max_abs) if profile else 1.0   # slimmer net bars ~0.60
-
-        # ---- point loads: thin crisp red arrows (downward) / orange (upward) ----
+        # ---- point loads: strictly vertical shaft + separate edge-aware label ----
         _pt_n = 0
-        _edge_margin = max(0.12 * total_length, 0.4)
+        _edge_margin = max(0.08 * total_length, 0.25)
         for load in loads:
             if load['type'] == 'point':
                 _pt_n += 1
                 x, val = float(load['x']), float(load['val'])
                 over_dist = any(float(d['x1']) - 1e-9 <= x <= float(d['x2']) + 1e-9
                                 for d in loads if d['type'] == 'dist')
-                text_y_offset = 1.05 if over_dist else 0.75
+                arrow_top = 0.92 if over_dist else 0.65
                 color = '#d32f2f' if val >= 0 else '#e67e22'
                 if x <= _edge_margin:
                     ha_pt = 'left'
@@ -638,13 +668,26 @@ class MplCanvas(FigureCanvas):
                     ha_pt = 'right'
                 else:
                     ha_pt = 'center'
-                self.axes_beam.annotate(
-                    f'P{_pt_n} = {val} kN', xy=(x, 0.04),
-                    xytext=(x, text_y_offset if val >= 0 else -1.15),
-                    arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
-                                    color=color, lw=1.6),
-                    ha=ha_pt, fontsize=9.0, color=color, fontweight='bold'
-                )
+                if val >= 0:
+                    self.axes_beam.annotate(
+                        '', xy=(x, 0.04), xytext=(x, arrow_top),
+                        arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
+                                        color=color, lw=1.6)
+                    )
+                    self.axes_beam.text(
+                        x, arrow_top + 0.06, f'P{_pt_n} = {val} kN',
+                        ha=ha_pt, va='bottom', fontsize=9.0, color=color, fontweight='bold'
+                    )
+                else:
+                    self.axes_beam.annotate(
+                        '', xy=(x, -0.04), xytext=(x, -0.95),
+                        arrowprops=dict(arrowstyle="-|>,head_length=0.55,head_width=0.30",
+                                        color=color, lw=1.6)
+                    )
+                    self.axes_beam.text(
+                        x, -1.02, f'P{_pt_n} = {val} kN',
+                        ha=ha_pt, va='top', fontsize=9.0, color=color, fontweight='bold'
+                    )
 
         # ---- distributed loads: clean olive-green fill, thin border & arrows ----
         for iv in profile:
@@ -697,7 +740,7 @@ class MplCanvas(FigureCanvas):
         self.axes_beam.text(0.0, 1.08, f"Analysis of {beam_name}", transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
         _top = max(1.45, _net_max_pos * _h_per_unit + 0.55)
         _bot = min(-1.35, _net_max_neg * _h_per_unit - 0.45)
-        self.axes_beam.set_xlim(0, total_length); self.axes_beam.set_ylim(_bot, _top); self.axes_beam.axis('off')
+        self.axes_beam.set_xlim(x_min_lim, x_max_lim); self.axes_beam.set_ylim(_bot, _top); self.axes_beam.axis('off')
 
         if not analysis_results.get('solved', False):
             self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
@@ -707,7 +750,7 @@ class MplCanvas(FigureCanvas):
 
         for ax in [self.axes_shear, self.axes_moment]:
             for spine in ax.spines.values(): spine.set_visible(False)
-            ax.set_xlim(0, total_length)
+            ax.set_xlim(x_min_lim, x_max_lim)
 
         drop_x_coords = set(support_x)
         for load in loads:
@@ -893,6 +936,7 @@ class StructuralAppUI(QMainWindow):
 
         self.spans, self.loads = [], []
         self.cantilevers = {'left': 0.0, 'right': 0.0}
+        self.end_supports = {'left': 'pinned', 'right': 'pinned'}
         self.analysis_results = {
             'solved': False, 'reactions': {},
             'x_shear_full': [], 'v_shear_full': [],
@@ -920,13 +964,17 @@ class StructuralAppUI(QMainWindow):
         main_splitter = QSplitter(Qt.Orientation.Horizontal)
         self.setCentralWidget(main_splitter)
         left_widget = QWidget(); left_layout = QVBoxLayout(left_widget)
+        left_widget.setMinimumWidth(260)
+        left_widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         left_layout.addWidget(QLabel("Project Data Table (Editable):"))
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["Type", "Position / Length", "Value"])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.table.setColumnWidth(0, 120); self.table.setColumnWidth(1, 130)
+        self.table.setColumnWidth(0, 115); self.table.setColumnWidth(1, 120)
+        self.table.setMinimumWidth(240)
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.table.itemChanged.connect(self.on_table_item_changed)
 
         btn_delete = QPushButton("🗑️ Delete Selected Item")
@@ -977,12 +1025,17 @@ class StructuralAppUI(QMainWindow):
 
         main_splitter.addWidget(left_widget)
         self.canvas = MplCanvas(self, width=9, height=7, dpi=120)
+        self.canvas.setMinimumWidth(420)
+        self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.canvas.hover_callback = self.update_live_readout
         main_splitter.addWidget(self.canvas)
         main_splitter.setStretchFactor(0, 0); main_splitter.setStretchFactor(1, 1)
-        main_splitter.setSizes([370, 930])
+        avail_w = screen_geometry.width() if screen_geometry else 1280
+        left_w = max(270, min(int(avail_w * 0.26), 420))
+        main_splitter.setSizes([left_w, max(avail_w - left_w, 500)])
         
         self.update_cantilever_button_state()
+        self.update_fixed_support_button_state()
         self.update_ui()
         self.showMaximized()
 
@@ -1016,15 +1069,23 @@ class StructuralAppUI(QMainWindow):
             self.lbl_val_x.setText(f"X: {x:.2f} m"); self.lbl_val_f.setText(f"F: {f:.2f} kN"); self.lbl_val_m.setText(f"M: {m:.2f} kNm")
 
     def save_history(self):
-        self.history.append({'spans': copy.deepcopy(self.spans), 'cantilevers': copy.deepcopy(self.cantilevers), 'loads': copy.deepcopy(self.loads)})
+        self.history.append({
+            'spans': copy.deepcopy(self.spans),
+            'cantilevers': copy.deepcopy(self.cantilevers),
+            'end_supports': copy.deepcopy(self.end_supports),
+            'loads': copy.deepcopy(self.loads)
+        })
         if len(self.history) > 30: self.history.pop(0)
 
     def undo_action(self):
         if not self.history:
             QMessageBox.information(self, "Undo", "No previous actions to undo."); return
         last_state = self.history.pop()
-        self.spans, self.cantilevers, self.loads = last_state['spans'], last_state['cantilevers'], last_state['loads']
-        self.run_vba_analysis_engine(); self.update_cantilever_button_state(); self.update_ui()
+        self.spans = last_state['spans']
+        self.cantilevers = last_state['cantilevers']
+        self.end_supports = last_state.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
+        self.loads = last_state['loads']
+        self.run_vba_analysis_engine(); self.update_cantilever_button_state(); self.update_fixed_support_button_state(); self.update_ui()
 
     def create_menus_and_toolbar(self):
         menubar = self.menuBar()
@@ -1041,6 +1102,7 @@ class StructuralAppUI(QMainWindow):
         edit_menu.addSeparator()
         edit_menu.addAction(QAction("Add Span", self, triggered=self.add_span_dialog))
         edit_menu.addAction(QAction("Add Cantilever", self, triggered=self.add_cantilever_dialog))
+        edit_menu.addAction(QAction("Add Fixed Support", self, triggered=self.add_fixed_support_dialog))
         edit_menu.addSeparator()
         edit_menu.addAction(QAction("Section Properties...", self, triggered=self.open_properties_dialog))
         edit_menu.addSeparator()
@@ -1073,6 +1135,7 @@ class StructuralAppUI(QMainWindow):
         toolbar.addSeparator()
         self.btn_add_span = add_tool_action("span", "Add Span", "#003366", self.add_span_dialog)
         self.btn_add_cantilever = add_tool_action("cantilever", "Add Cantilever", "#003366", self.add_cantilever_dialog)
+        self.btn_add_fixed = add_tool_action("fixed_support", "Add Fixed Support", "#003366", self.add_fixed_support_dialog)
         toolbar.addSeparator()
         add_tool_action("properties", "Properties", "#003366", self.open_properties_dialog)
         toolbar.addSeparator()
@@ -1105,7 +1168,7 @@ class StructuralAppUI(QMainWindow):
         dialog = DisplaySettingsDialog(self.canvas.display_settings, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.canvas.display_settings = dialog.get_settings()
-            self.canvas.draw_results(self.spans, self.loads, self.cantilevers, self.analysis_results)
+            self.canvas.draw_results(self.spans, self.loads, self.cantilevers, self.analysis_results, self.end_supports)
 
     def open_settings_dialog(self):
         dialog = SettingsDialog(self.default_save_dir, self)
@@ -1128,6 +1191,45 @@ class StructuralAppUI(QMainWindow):
         self.btn_add_cantilever.setEnabled(not is_full)
         self.btn_add_cantilever.setToolTip("Both left and right cantilevers are already added." if is_full else "Add Cantilever")
 
+    def update_fixed_support_button_state(self):
+        if not hasattr(self, 'btn_add_fixed') or self.btn_add_fixed is None:
+            return
+        is_full = (self.end_supports.get('left') == 'fixed' and self.end_supports.get('right') == 'fixed')
+        self.btn_add_fixed.setEnabled(not is_full)
+        self.btn_add_fixed.setToolTip("Both left and right ends are already fixed." if is_full else "Add Fixed Support")
+
+    def add_fixed_support_dialog(self):
+        if not self.spans:
+            QMessageBox.warning(self, "Warning", "Please add at least one main span before adding fixed supports."); return
+        sides = []
+        if self.end_supports.get('left', 'pinned') != 'fixed': sides.append("Left")
+        if self.end_supports.get('right', 'pinned') != 'fixed': sides.append("Right")
+        if not sides:
+            QMessageBox.warning(self, "Warning", "Both end supports are already fixed."); return
+        side, ok1 = QInputDialog.getItem(self, "Add Fixed Support", "Select end:", sides, 0, False)
+        if ok1 and side:
+            key = 'left' if side == "Left" else 'right'
+            if self.cantilevers[key] > 0:
+                reply = QMessageBox.question(
+                    self, "Replace Cantilever?",
+                    f"The {side} end currently has a cantilever ({self.cantilevers[key]} m).\n\n"
+                    f"Adding a Fixed Support will remove the {side} cantilever. Continue?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No
+                )
+                if reply != QMessageBox.StandardButton.Yes:
+                    return
+                self.save_history()
+                self.cantilevers[key] = 0.0
+                self.validate_loads_bounds()
+            else:
+                self.save_history()
+            self.end_supports[key] = 'fixed'
+            self.update_cantilever_button_state()
+            self.update_fixed_support_button_state()
+            self.run_vba_analysis_engine()
+            self.update_ui()
+
     def add_cantilever_dialog(self):
         if not self.spans:
             QMessageBox.warning(self, "Warning", "Please add at least one main span before adding cantilevers."); return
@@ -1138,11 +1240,24 @@ class StructuralAppUI(QMainWindow):
             QMessageBox.warning(self, "Warning", "Both cantilevers are already defined."); return
         side, ok1 = QInputDialog.getItem(self, "Add Cantilever", "Select side:", sides, 0, False)
         if ok1 and side:
+            key = 'left' if side == "Left" else 'right'
+            if self.end_supports.get(key, 'pinned') == 'fixed':
+                reply = QMessageBox.question(
+                    self, "Replace Fixed Support?",
+                    f"The {side} end currently has a Fixed Support.\n\n"
+                    f"Adding a Cantilever will replace the {side} Fixed Support with a pinned support. Continue?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No
+                )
+                if reply != QMessageBox.StandardButton.Yes:
+                    return
             length, ok2 = QInputDialog.getDouble(self, "Add Cantilever", f"Enter {side} cantilever length (m): [Must be > 0]", 2.0, 0.01, 20.0, 2)
             if ok2 and length > 0:
                 self.save_history()
-                self.cantilevers['left' if side == "Left" else 'right'] = abs(length)
-                self.update_cantilever_button_state(); self.update_ui(); self.run_vba_analysis_engine()
+                if self.end_supports.get(key, 'pinned') == 'fixed':
+                    self.end_supports[key] = 'pinned'
+                self.cantilevers[key] = abs(length)
+                self.update_cantilever_button_state(); self.update_fixed_support_button_state(); self.run_vba_analysis_engine(); self.update_ui()
             elif ok2:
                 QMessageBox.warning(self, "Invalid Length", "Cantilever length must be greater than zero.")
 
@@ -1156,9 +1271,11 @@ class StructuralAppUI(QMainWindow):
         self.save_history()
         if item_info['type'] == 'left_cantilever': self.cantilevers['left'] = 0.0
         elif item_info['type'] == 'right_cantilever': self.cantilevers['right'] = 0.0
+        elif item_info['type'] == 'left_fixed': self.end_supports['left'] = 'pinned'
+        elif item_info['type'] == 'right_fixed': self.end_supports['right'] = 'pinned'
         elif item_info['type'] == 'span' and len(self.spans) > item_info['index']: self.spans.pop(item_info['index'])
         elif item_info['type'] == 'load' and len(self.loads) > item_info['index']: self.loads.pop(item_info['index'])
-        self.validate_loads_bounds(); self.update_cantilever_button_state(); self.run_vba_analysis_engine(); self.update_ui()
+        self.validate_loads_bounds(); self.update_cantilever_button_state(); self.update_fixed_support_button_state(); self.run_vba_analysis_engine(); self.update_ui()
 
     def validate_loads_bounds(self):
         total_len = float(self.cantilevers['left']) + sum(self.spans) + float(self.cantilevers['right'])
@@ -1227,6 +1344,11 @@ class StructuralAppUI(QMainWindow):
                     self.save_history()
                     self.spans = data.get('spans', [])
                     self.cantilevers = data.get('cantilevers', {'left': 0.0, 'right': 0.0})
+                    loaded_es = data.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
+                    self.end_supports = {
+                        'left': loaded_es.get('left', 'pinned') if self.cantilevers.get('left', 0.0) == 0 else 'pinned',
+                        'right': loaded_es.get('right', 'pinned') if self.cantilevers.get('right', 0.0) == 0 else 'pinned'
+                    }
                     self.loads = data.get('loads', [])
                     if 'section_properties' in data:
                         sp = data['section_properties']
@@ -1237,7 +1359,7 @@ class StructuralAppUI(QMainWindow):
                     self.current_file_path = file_name
                     self.default_save_dir = os.path.dirname(file_name)
                     self.persist_save_dir()
-                    self.update_cantilever_button_state(); self.run_vba_analysis_engine(); self.update_ui()
+                    self.update_cantilever_button_state(); self.update_fixed_support_button_state(); self.run_vba_analysis_engine(); self.update_ui()
                     self.update_title()
                     QMessageBox.information(self, "Success", f"Project loaded successfully from {file_name}")
             except Exception as e: QMessageBox.critical(self, "Error", f"Failed to load file:\n{str(e)}")
@@ -1259,6 +1381,7 @@ class StructuralAppUI(QMainWindow):
             data = {
                 'spans': self.spans, 
                 'cantilevers': self.cantilevers, 
+                'end_supports': self.end_supports,
                 'loads': self.loads,
                 'section_properties': self.section_properties
             }
@@ -1471,7 +1594,8 @@ class StructuralAppUI(QMainWindow):
             f"    - Width (B) = {sp['B']:.3f} m  |  Height (H) = {sp['H']:.3f} m  |  Area (A) = {sp['A']:.4f} m²",
             f"    - Concrete fc' = {sp['fc']:.1f} MPa  |  Steel Fy = {sp['fy']:.0f} MPa",
             f"    - Elastic Modulus (E) = {sp['E']:.2f} MPa  |  Moment of Inertia (I) = {sp['I']:.6f} m⁴\n",
-            f"2.1 Beam Geometry: NS = {NS} | Left Cantilever = {c_left:.2f} m | Right Cantilever = {c_right:.2f} m"
+            f"2.1 Beam Geometry: NS = {NS} | Left Cantilever = {c_left:.2f} m | Right Cantilever = {c_right:.2f} m",
+            f"    - End Support Conditions: Left = {self.end_supports.get('left', 'pinned').capitalize()} | Right = {self.end_supports.get('right', 'pinned').capitalize()}"
         ]
         for i in range(1, NS + 1):
             lines.append(f"    - Span #{i} Length (L{i}) = {L[i]:.2f} m  |  Relative Stiffness K{i} = {1.0/L[i]:.4f} * EI")
@@ -1567,13 +1691,14 @@ class StructuralAppUI(QMainWindow):
         self.save_history()
         self.spans.clear()
         self.cantilevers = {'left': 0.0, 'right': 0.0}
+        self.end_supports = {'left': 'pinned', 'right': 'pinned'}
         self.loads.clear()
         self.analysis_results = {
             'solved': False, 'reactions': {},
             'x_shear_full': [], 'v_shear_full': [],
             'x_moment_full': [], 'm_moment_full': [], 'Mus': []
         }
-        self.update_cantilever_button_state(); self.update_ui()
+        self.update_cantilever_button_state(); self.update_fixed_support_button_state(); self.update_ui()
 
     def run_vba_analysis_engine(self):
         NS, L, W1, P1, CL_m, CL_f, CR_m, CR_f = self.extract_span_data()
@@ -1617,6 +1742,13 @@ class StructuralAppUI(QMainWindow):
             F[1] = CL_m - FL[1]
             for i in range(2, NS + 1): F[i] = FR[i - 1] - FL[i]
             F[NS + 1] = FR[NS] - CR_m
+            left_fixed = (self.end_supports.get('left', 'pinned') == 'fixed' and float(self.cantilevers['left']) == 0)
+            right_fixed = (self.end_supports.get('right', 'pinned') == 'fixed' and float(self.cantilevers['right']) == 0)
+            if left_fixed:
+                D[1], E[1], F[1] = 1.0, 0.0, 0.0
+            if right_fixed:
+                E[NS] = 0.0
+                D[NS + 1], E[NS + 1], F[NS + 1] = 1.0, 0.0, 0.0
             R_rot, d_temp, f_temp = [0.0] * (NS + 3), [0.0] * (NS + 3), [0.0] * (NS + 3)
             d_temp[1], f_temp[1] = D[1], F[1]
             for i in range(2, NS + 2):
@@ -1631,9 +1763,9 @@ class StructuralAppUI(QMainWindow):
             for i in range(1, NS + 1):
                 ML[i] = (4.0 * R_rot[i] + 2.0 * R_rot[i + 1]) * K2[i] + FL[i]
                 MR[i] = (2.0 * R_rot[i] + 4.0 * R_rot[i + 1]) * K2[i] - FR[i]
-            Mus[1] = -CL_m
+            Mus[1] = -ML[1] if left_fixed else -CL_m
             for i in range(1, NS): Mus[i + 1] = MR[i]
-            Mus[NS + 1] = -CR_m
+            Mus[NS + 1] = MR[NS] if right_fixed else -CR_m
             RRR, RRL, RA = [0.0] * (NS + 2), [0.0] * (NS + 2), [0.0] * (NS + 3)
             for i in range(1, NS + 1):
                 RRR1, RRL1 = -(ML[i] + MR[i]) / L[i], (ML[i] + MR[i]) / L[i]
@@ -1662,6 +1794,8 @@ class StructuralAppUI(QMainWindow):
             for l_val in self.spans: support_x.append(support_x[-1] + float(l_val))
             for idx, x_pos in enumerate(x_full):
                 v_val, m_val = 0.0, 0.0
+                if left_fixed and x_pos >= support_x[0]:
+                    m_val += float(Mus[1])
                 for s_i, s_x in enumerate(support_x):
                     if x_pos >= s_x:
                         v_val += float(RA[s_i + 1]); m_val += float(RA[s_i + 1]) * (x_pos - s_x)
@@ -1713,8 +1847,10 @@ class StructuralAppUI(QMainWindow):
             self.table.item(self.table.rowCount()-1, col).setBackground(soft_light_blue)
             
         if self.cantilevers['left'] > 0: add_row('left_cantilever', "Left Cantilever", f"{self.cantilevers['left']} m", "-", editable_cols=(1,))
+        elif self.end_supports.get('left', 'pinned') == 'fixed': add_row('left_fixed', "Left Fixed Support", "x = 0.00 m", "Fixed (θ=0)", editable_cols=())
         for i, L_val in enumerate(self.spans): add_row('span', f"Span {i+1}", f"{L_val} m", "-", i, editable_cols=(1,))
         if self.cantilevers['right'] > 0: add_row('right_cantilever', "Right Cantilever", f"{self.cantilevers['right']} m", "-", editable_cols=(1,))
+        elif self.end_supports.get('right', 'pinned') == 'fixed': add_row('right_fixed', "Right Fixed Support", f"x = {total_beam_length:.2f} m", "Fixed (θ=0)", editable_cols=())
         _pt_counter = 0
         for i, load in enumerate(self.loads):
             if load['type'] == 'point':
@@ -1740,11 +1876,26 @@ class StructuralAppUI(QMainWindow):
             _parts.append("&nbsp;&nbsp;—   (no distributed loads)")
         self.lbl_loads_summary.setText("<br>".join(_parts))
 
-        self.canvas.draw_results(self.spans, self.loads, self.cantilevers, self.analysis_results)
+        self.canvas.draw_results(self.spans, self.loads, self.cantilevers, self.analysis_results, self.end_supports)
 
 if __name__ == "__main__":
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    light_palette = QPalette()
+    light_palette.setColor(QPalette.ColorRole.Window, QColor("#f5f6f8"))
+    light_palette.setColor(QPalette.ColorRole.WindowText, QColor("#1a1a1a"))
+    light_palette.setColor(QPalette.ColorRole.Base, QColor("#ffffff"))
+    light_palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#f0f3f7"))
+    light_palette.setColor(QPalette.ColorRole.ToolTipBase, QColor("#ffffff"))
+    light_palette.setColor(QPalette.ColorRole.ToolTipText, QColor("#1a1a1a"))
+    light_palette.setColor(QPalette.ColorRole.Text, QColor("#1a1a1a"))
+    light_palette.setColor(QPalette.ColorRole.Button, QColor("#eef1f5"))
+    light_palette.setColor(QPalette.ColorRole.ButtonText, QColor("#1a1a1a"))
+    light_palette.setColor(QPalette.ColorRole.BrightText, QColor("#ffffff"))
+    light_palette.setColor(QPalette.ColorRole.Highlight, QColor("#003366"))
+    light_palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    app.setPalette(light_palette)
     app.setFont(QFont("Segoe UI", 10))
     window = StructuralAppUI()
     window.show()
