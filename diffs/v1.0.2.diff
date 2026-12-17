@@ -1,0 +1,667 @@
+﻿commit 5644277021b851a5b7b870cbf9969c9c5202d598
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 17:23:01 2026 +0200
+
+    v1.0.2: Fix About dialog layout, add Facebook link & email copy button, add GitHub Releases update checker, and rebuild installer
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 31cdd2f..6b4b4e7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,17 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.0.2] - 2026-12-17
++### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
++- **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
++- **Clickable Facebook Link (`dialogs.py`)**: Added `Xpert Beam Page` link (`https://www.facebook.com/share/1DpiVkrtsH/`) with `PointingHandCursor`.
++- **One-Click Email Copy (`dialogs.py`)**: Kept `Alittihad_EC@outlook.com` in `#003366` with no underline and mouse selection, and added a **Copy** button that copies to clipboard and displays `"Copied ✓"` for 2 seconds.
++- **GitHub Releases Update Checker (`updater.py`, `dialogs.py`, `main.py`)**:
++  - Added `updater.py` using stdlib (`urllib.request`, `json`, `ssl`) with semantic version comparison, `.exe` asset URL extraction, and background `UpdateCheckThread`.
++  - Added `UpdateAvailableDialog` with release notes, **Download Update**, **Skip This Version** (`QSettings`), and **Later**.
++  - Added silent startup check (`QTimer.singleShot(1500, ...)`) and manual **Check for Updates...** in both the `About` menu and `AboutDialog`.
++- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`)**: Added `updater` and `ssl` to `hiddenimports`, bumped `APP_VERSION` to `"1.0.2"`, and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.2_Setup.exe`.
++
+ ## [v1.0.1] - 2026-12-17
+ ### Application Icon & About Dialog Logo Update
+ - **Icon & Logo Assets (`app_icon.ico`, `app_logo.png`)**: Generated a cropped, centered multi-size Windows icon (`16, 24, 32, 48, 64, 128, 256`) and `256x256` RGBA logo from `icon_source.png` using LANCZOS resampling.
+@@ -108,6 +119,17 @@ The format follows [Semantic Versioning](https://semver.org/).
+ - **Slope-Deflection Solver & Report**: Enforced $\theta_1 = 0$ / $\theta_{NS+1} = 0$ in `run_vba_analysis_engine()`, updated `Mus` and `m_moment_full` integration for fixed-end moments, added fixed-wall rendering in `MplCanvas.draw_results()`, and documented end support conditions in `show_detailed_calculation_report()`.
+ - Bumped `APP_VERSION` in `main.py` to `1.1.0`.
+ 
++## [v1.0.2] - 2026-12-17
++### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
++- **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
++- **Clickable Facebook Link (`dialogs.py`)**: Added `Xpert Beam Page` link (`https://www.facebook.com/share/1DpiVkrtsH/`) with `PointingHandCursor`.
++- **One-Click Email Copy (`dialogs.py`)**: Kept `Alittihad_EC@outlook.com` in `#003366` with no underline and mouse selection, and added a **Copy** button that copies to clipboard and displays `"Copied ✓"` for 2 seconds.
++- **GitHub Releases Update Checker (`updater.py`, `dialogs.py`, `main.py`)**:
++  - Added `updater.py` using stdlib (`urllib.request`, `json`, `ssl`) with semantic version comparison, `.exe` asset URL extraction, and background `UpdateCheckThread`.
++  - Added `UpdateAvailableDialog` with release notes, **Download Update**, **Skip This Version** (`QSettings`), and **Later**.
++  - Added silent startup check (`QTimer.singleShot(1500, ...)`) and manual **Check for Updates...** in both the `About` menu and `AboutDialog`.
++- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`)**: Added `updater` and `ssl` to `hiddenimports`, bumped `APP_VERSION` to `"1.0.2"`, and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.2_Setup.exe`.
++
+ ## [v1.0.1] - 2026-12-17
+ ### Visual & Diagram Styling Upgrade
+ - **Support Symbols**: Replaced overlapping `^` markers with sky-blue (`#1e88e5`) structural support triangles with black outline (`lw=1.2`) strictly underneath `y = 0`, including horizontal ground line and 4 diagonal ground hatch lines.
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index c81b545..5f12d41 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.1"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.2"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
+ 
+ ---
+ 
+@@ -13,8 +13,9 @@ XPERT BEAM STRUCTURAL ANALYSIS/
+ ├── main.py                # Main window (StructuralAppUI), menus/toolbar, table, file I/O, app entry point
+ ├── engine.py              # Pure structural analysis engine (factoring, Slope-Deflection solver, report generator)
+ ├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
+-├── dialogs.py             # PyQt6 dialogs (Settings/Preferences, Properties, Display, Report, Print, About) & SVG icons
+-├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.1_Setup.exe)
++├── dialogs.py             # PyQt6 dialogs (About, UpdateAvailable, Settings, Properties, Display, Report, Print, PointLoad, SupportReaction) & SVG icons
++├── updater.py             # Stdlib GitHub Releases update checker (semver comparison, .exe asset extraction, UpdateCheckThread)
++├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.2_Setup.exe)
+ ├── XpertBeam.spec         # Active PyInstaller build specification (outputs dist\XpertBeam\XpertBeam.exe)
+ ├── app_icon.ico           # Multi-size Windows application icon (16..256)
+ ├── app_logo.png           # 256x256 RGBA application logo for AboutDialog
+@@ -95,3 +96,4 @@ Every future feature, bug fix, or refactor **MUST** follow sequential Semantic V
+    - Keep `diffs/` tracked/synced in the repository (amend or follow-up commit if needed, or export before tagging).
+ 4. **Tag & Push to GitHub**:
+    - Tag the release if applicable (`git tag vX.Y.Z`) and push commits + tags to `origin`.
++   - For public releases, also publish a **GitHub Release** for `vX.Y.Z` with the compiled `.exe` installer (`Output\XpertBeam_vX.Y.Z_Setup.exe`) attached so the built-in update checker (`updater.py`) can detect and download it.
+diff --git a/XpertBeam.spec b/XpertBeam.spec
+index a2a6f7a..54435c2 100644
+--- a/XpertBeam.spec
++++ b/XpertBeam.spec
+@@ -3,7 +3,7 @@ from PyInstaller.utils.hooks import collect_data_files
+ from PyInstaller.utils.hooks import collect_submodules
+ 
+ datas = [('app_icon.ico', '.'), ('app_logo.png', '.')]
+-hiddenimports = ['engine', 'canvas', 'dialogs', 'PyQt6.QtSvg', 'PyQt6.QtPrintSupport', 'matplotlib.backends.backend_qtagg']
++hiddenimports = ['engine', 'canvas', 'dialogs', 'updater', 'ssl', 'PyQt6.QtSvg', 'PyQt6.QtPrintSupport', 'matplotlib.backends.backend_qtagg']
+ datas += collect_data_files('matplotlib')
+ hiddenimports += collect_submodules('numpy')
+ 
+diff --git a/dialogs.py b/dialogs.py
+index eeca76d..e512a08 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -4,10 +4,11 @@ import numpy as np
+ from PyQt6.QtWidgets import (
+     QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+     QFormLayout, QComboBox, QColorDialog, QCheckBox, QLineEdit, QTextEdit,
+-    QFileDialog, QMessageBox, QGroupBox, QRadioButton, QDoubleSpinBox
++    QFileDialog, QMessageBox, QGroupBox, QRadioButton, QDoubleSpinBox,
++    QScrollArea, QFrame, QWidget
+ )
+-from PyQt6.QtGui import QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon
+-from PyQt6.QtCore import Qt, QPoint, QByteArray
++from PyQt6.QtGui import QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon, QDesktopServices
++from PyQt6.QtCore import Qt, QPoint, QByteArray, QTimer, QUrl
+ 
+ from engine import APP_NAME, APP_VERSION, APP_TAG, resource_path
+ 
+@@ -316,8 +317,26 @@ class AboutDialog(QDialog):
+     def __init__(self, parent=None):
+         super().__init__(parent)
+         self.setWindowTitle(f"About {APP_NAME}")
+-        self.setFixedSize(520, 565)
+-        layout = QVBoxLayout(self)
++        self.setMinimumWidth(560)
++
++        screen = QGuiApplication.primaryScreen()
++        avail_h = screen.availableGeometry().height() if screen else 720
++        target_h = min(650, max(460, avail_h - 50))
++        self.setMaximumHeight(max(460, avail_h - 40))
++
++        outer_layout = QVBoxLayout(self)
++        outer_layout.setContentsMargins(14, 12, 14, 12)
++        outer_layout.setSpacing(8)
++
++        scroll = QScrollArea()
++        scroll.setWidgetResizable(True)
++        scroll.setFrameShape(QFrame.Shape.NoFrame)
++        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
++
++        body_widget = QWidget()
++        layout = QVBoxLayout(body_widget)
++        layout.setContentsMargins(4, 2, 4, 2)
++        layout.setSpacing(8)
+ 
+         logo_path = resource_path("app_logo.png")
+         if os.path.isfile(logo_path):
+@@ -326,79 +345,221 @@ class AboutDialog(QDialog):
+                 logo_lbl = QLabel()
+                 logo_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                 logo_lbl.setPixmap(
+-                    logo_pm.scaled(88, 88, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
++                    logo_pm.scaled(78, 78, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                 )
+                 layout.addWidget(logo_lbl)
+ 
+         title_lbl = QLabel(APP_NAME)
+-        title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
++        title_lbl.setStyleSheet("font-size: 15pt; font-weight: bold; color: #003366;")
+         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+ 
+         sub_lbl = QLabel("Continuous Beam Structural Analysis Engine")
+         sub_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
+         sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
++        layout.addWidget(title_lbl)
++        layout.addWidget(sub_lbl)
+ 
+-        about_html = (
+-            "<div dir='rtl' style='font-size: 10pt; color: #222222; line-height: 1.45;'>"
+-            "<b>عن التطبيق (About):</b><br>"
+-            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.<br>"
++        about_box = QFrame()
++        about_box.setStyleSheet("QFrame { background-color: #ffffff; border: 1px solid #e1e6ed; border-radius: 6px; }")
++        about_v = QVBoxLayout(about_box)
++        about_v.setContentsMargins(10, 8, 10, 8)
++        about_v.setSpacing(4)
++        about_hdr = QLabel("عن التطبيق (About):")
++        about_hdr.setAlignment(Qt.AlignmentFlag.AlignRight)
++        about_hdr.setStyleSheet("font-size: 10pt; font-weight: bold; color: #003366; border: none;")
++        about_txt = QLabel(
++            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.\n"
+             "يهدف التطبيق إلى تقديم تجربة تعليمية وهندسية تفاعلية تتيح للمهندس والطالب استعراض خطوات الحل اليدوي وقيم القص والعزوم."
+-            "</div>"
+         )
+-        about_lbl = QLabel(about_html)
+-        about_lbl.setWordWrap(True)
+-        about_lbl.setTextFormat(Qt.TextFormat.RichText)
+-
+-        meta_html = (
+-            f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
+-            f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
+-            f"<b>Version:</b> {APP_VERSION}<br>"
+-            f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
+-            f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
+-            f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
+-            f"<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF"
+-            f"</div>"
++        about_txt.setWordWrap(True)
++        about_txt.setAlignment(Qt.AlignmentFlag.AlignRight)
++        about_txt.setStyleSheet("font-size: 9.5pt; color: #222222; border: none;")
++        about_v.addWidget(about_hdr)
++        about_v.addWidget(about_txt)
++        layout.addWidget(about_box)
++
++        meta_box = QFrame()
++        meta_box.setStyleSheet("QFrame { background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; }")
++        meta_v = QVBoxLayout(meta_box)
++        meta_v.setContentsMargins(10, 8, 10, 8)
++        meta_v.setSpacing(4)
++        lbl_name_ver = QLabel(f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis &nbsp;|&nbsp; <b>Version:</b> {APP_VERSION}")
++        lbl_name_ver.setWordWrap(True)
++        lbl_name_ver.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        lbl_lic = QLabel('<b>الترخيص (License):</b> <span style="color: green; font-weight: bold;">التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span>')
++        lbl_lic.setWordWrap(True)
++        lbl_lic.setAlignment(Qt.AlignmentFlag.AlignRight)
++        lbl_lic.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        lbl_dev_ar = QLabel("<b>إعداد:</b> المهندس يوسف محمد كشلاف")
++        lbl_dev_ar.setAlignment(Qt.AlignmentFlag.AlignRight)
++        lbl_dev_ar.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        lbl_dev_en = QLabel("<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF")
++        lbl_dev_en.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        meta_v.addWidget(lbl_name_ver)
++        meta_v.addWidget(lbl_lic)
++        meta_v.addWidget(lbl_dev_ar)
++        meta_v.addWidget(lbl_dev_en)
++        layout.addWidget(meta_box)
++
++        contact_box = QFrame()
++        contact_box.setStyleSheet("QFrame { background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; }")
++        contact_v = QVBoxLayout(contact_box)
++        contact_v.setContentsMargins(10, 8, 10, 8)
++        contact_v.setSpacing(4)
++        c_hdr = QLabel("<b>بيانات التواصل (Contact Info):</b><br>للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:")
++        c_hdr.setWordWrap(True)
++        c_hdr.setAlignment(Qt.AlignmentFlag.AlignRight)
++        c_hdr.setStyleSheet("font-size: 9.5pt; color: #003366; border: none;")
++        contact_v.addWidget(c_hdr)
++
++        lbl_addr = QLabel("• <b>Address:</b> Tripoli - Libya")
++        lbl_addr.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        contact_v.addWidget(lbl_addr)
++
++        email_row = QHBoxLayout()
++        email_row.setContentsMargins(0, 0, 0, 0)
++        email_row.setSpacing(8)
++        lbl_email_prefix = QLabel("• <b>E-Mail:</b>")
++        lbl_email_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        self.lbl_email_val = QLabel("Alittihad_EC@outlook.com")
++        self.lbl_email_val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
++        self.lbl_email_val.setStyleSheet("font-size: 9.5pt; font-weight: bold; color: #003366; text-decoration: none; border: none;")
++        self.btn_copy_email = QPushButton("Copy")
++        self.btn_copy_email.setCursor(Qt.CursorShape.PointingHandCursor)
++        self._copy_btn_default_style = (
++            "QPushButton { background-color: #eef1f5; color: #003366; border: 1px solid #b8c4d4; "
++            "border-radius: 4px; padding: 2px 10px; font-size: 8.5pt; font-weight: bold; }"
++            "QPushButton:hover { background-color: #dce4ef; }"
+         )
+-        meta_lbl = QLabel(meta_html)
+-        meta_lbl.setWordWrap(True)
+-        meta_lbl.setTextFormat(Qt.TextFormat.RichText)
+-
+-        contact_html = (
+-            "<div style='font-size: 9.5pt; color: #003366; background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
+-            "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
+-            "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
+-            "• <b>Address:</b> Tripoli - Libya<br>"
+-            '• <b>E-Mail:</b> <span style="color: #003366;">Alittihad_EC@outlook.com</span><br>'
+-            "• <b>Tel:</b> 00218920959914<br>"
+-            "• <b>WhatsApp:</b> 00218920959914<br>"
+-            "• <b>Facebook:</b> -"
+-            "</div>"
++        self._copy_btn_ok_style = (
++            "QPushButton { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; "
++            "border-radius: 4px; padding: 2px 10px; font-size: 8.5pt; font-weight: bold; }"
+         )
+-        contact_lbl = QLabel(contact_html)
+-        contact_lbl.setWordWrap(True)
+-        contact_lbl.setTextFormat(Qt.TextFormat.RichText)
+-        contact_lbl.setOpenExternalLinks(True)
+-
+-        layout.addWidget(title_lbl)
+-        layout.addWidget(sub_lbl)
+-        layout.addSpacing(6)
+-        layout.addWidget(about_lbl)
+-        layout.addSpacing(6)
+-        layout.addWidget(meta_lbl)
+-        layout.addSpacing(6)
+-        layout.addWidget(contact_lbl)
++        self.btn_copy_email.setStyleSheet(self._copy_btn_default_style)
++        self.btn_copy_email.clicked.connect(self._copy_email_address)
++        email_row.addWidget(lbl_email_prefix)
++        email_row.addWidget(self.lbl_email_val)
++        email_row.addWidget(self.btn_copy_email)
++        email_row.addStretch()
++        contact_v.addLayout(email_row)
++
++        lbl_tel = QLabel("• <b>Tel / WhatsApp:</b> 00218920959914")
++        lbl_tel.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        contact_v.addWidget(lbl_tel)
++
++        fb_row = QHBoxLayout()
++        fb_row.setContentsMargins(0, 0, 0, 0)
++        fb_row.setSpacing(6)
++        lbl_fb_prefix = QLabel("• <b>Facebook:</b>")
++        lbl_fb_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
++        self.fb_url = "https://www.facebook.com/share/1DpiVkrtsH/"
++        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">Xpert Beam Page</a>')
++        self.lbl_fb_link.setOpenExternalLinks(True)
++        self.lbl_fb_link.setCursor(Qt.CursorShape.PointingHandCursor)
++        self.lbl_fb_link.setToolTip(self.fb_url)
++        self.lbl_fb_link.setStyleSheet("font-size: 9.5pt; border: none;")
++        fb_row.addWidget(lbl_fb_prefix)
++        fb_row.addWidget(self.lbl_fb_link)
++        fb_row.addStretch()
++        contact_v.addLayout(fb_row)
++
++        layout.addWidget(contact_box)
+         layout.addStretch()
+ 
++        scroll.setWidget(body_widget)
++        outer_layout.addWidget(scroll, 1)
++
++        btn_layout = QHBoxLayout()
++        btn_updates = QPushButton("Check for Updates...")
++        btn_updates.setStyleSheet("background-color: #eef1f5; color: #003366; border: 1px solid #b8c4d4; font-weight: bold; padding: 6px 14px; border-radius: 4px;")
++        btn_updates.clicked.connect(self._trigger_update_check)
+         btn_close = QPushButton("Close")
+-        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px;")
++        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px; border-radius: 4px;")
+         btn_close.clicked.connect(self.accept)
+-        btn_layout = QHBoxLayout()
++        btn_layout.addWidget(btn_updates)
+         btn_layout.addStretch()
+         btn_layout.addWidget(btn_close)
+-        btn_layout.addStretch()
+-        layout.addLayout(btn_layout)
++        outer_layout.addLayout(btn_layout)
++
++        self.resize(560, target_h)
+         center_on_primary_screen(self)
+ 
++    def _copy_email_address(self):
++        QApplication.clipboard().setText("Alittihad_EC@outlook.com")
++        self.btn_copy_email.setText("Copied ✓")
++        self.btn_copy_email.setStyleSheet(self._copy_btn_ok_style)
++        QTimer.singleShot(2000, self._reset_copy_button)
++
++    def _reset_copy_button(self):
++        try:
++            self.btn_copy_email.setText("Copy")
++            self.btn_copy_email.setStyleSheet(self._copy_btn_default_style)
++        except RuntimeError:
++            pass
++
++    def _trigger_update_check(self):
++        p = self.parent()
++        if p is not None and hasattr(p, 'check_for_updates_manual'):
++            p.check_for_updates_manual()
++
++
++class UpdateAvailableDialog(QDialog):
++    """Dialog shown when a newer GitHub Release is available."""
++    def __init__(self, current_version, release_info, parent=None):
++        super().__init__(parent)
++        self.setWindowTitle(f"{APP_NAME} - Update Available")
++        self.setMinimumWidth(500)
++        self.resize(520, 400)
++        self.skipped = False
++        self.download_url = release_info.get('download_url') or release_info.get('html_url', '')
++
++        layout = QVBoxLayout(self)
++        hdr = QLabel(f"A new version of {APP_NAME} is available!")
++        hdr.setStyleSheet("font-size: 13pt; font-weight: bold; color: #003366;")
++        layout.addWidget(hdr)
++
++        ver_lbl = QLabel(
++            f"<b>Current Version:</b> {current_version} &nbsp;&nbsp;→&nbsp;&nbsp; "
++            f"<b>Latest Version:</b> <span style='color: #1b5e20;'>{release_info.get('version', '')}</span>"
++        )
++        ver_lbl.setStyleSheet("font-size: 10pt; color: #1a1a1a;")
++        layout.addWidget(ver_lbl)
++
++        notes_lbl = QLabel("Release Notes:")
++        notes_lbl.setStyleSheet("font-weight: bold; color: #003366; margin-top: 6px;")
++        layout.addWidget(notes_lbl)
++
++        notes_box = QTextEdit()
++        notes_box.setReadOnly(True)
++        body_txt = (release_info.get('body') or '').strip() or "No release notes provided."
++        notes_box.setPlainText(body_txt)
++        notes_box.setStyleSheet("background-color: #fdfdfd; border: 1px solid #d8e1eb; font-size: 9.5pt;")
++        layout.addWidget(notes_box, 1)
++
++        btn_row = QHBoxLayout()
++        btn_skip = QPushButton("Skip This Version")
++        btn_skip.clicked.connect(self._on_skip)
++        btn_later = QPushButton("Later")
++        btn_later.clicked.connect(self.reject)
++        btn_download = QPushButton("Download Update")
++        btn_download.setStyleSheet("background-color: #1b5e20; color: white; font-weight: bold; padding: 6px 16px; border-radius: 4px;")
++        btn_download.clicked.connect(self._on_download)
++        btn_row.addWidget(btn_skip)
++        btn_row.addStretch()
++        btn_row.addWidget(btn_later)
++        btn_row.addWidget(btn_download)
++        layout.addLayout(btn_row)
++        center_on_primary_screen(self)
++
++    def _on_skip(self):
++        self.skipped = True
++        self.reject()
++
++    def _on_download(self):
++        if self.download_url:
++            QDesktopServices.openUrl(QUrl(self.download_url))
++        self.accept()
++
+ 
+ class DetailedCalculationReportDialog(QDialog):
+     def __init__(self, report_text, parent=None):
+diff --git a/engine.py b/engine.py
+index d829cfd..e609e74 100644
+--- a/engine.py
++++ b/engine.py
+@@ -3,7 +3,7 @@ import sys
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.0.1"
++APP_VERSION = "1.0.2"
+ APP_TAG = ""
+ 
+ 
+diff --git a/main.py b/main.py
+index d37e3c6..fa8a8b9 100644
+--- a/main.py
++++ b/main.py
+@@ -17,14 +17,14 @@ from PyQt6.QtGui import (
+     QAction, QKeySequence, QPainter, QGuiApplication, QColor,
+     QFont, QIcon, QPixmap, QPageSize, QPageLayout, QPalette
+ )
+-from PyQt6.QtCore import Qt, QStandardPaths, QSize, QSettings
++from PyQt6.QtCore import Qt, QStandardPaths, QSize, QSettings, QTimer
+ from PyQt6.QtPrintSupport import QPrinter, QPrintPreviewDialog
+ 
+ import matplotlib
+ matplotlib.use('QtAgg')
+ 
+ from engine import (
+-    APP_NAME, APP_TAG, LOAD_PALETTE,
++    APP_NAME, APP_VERSION, APP_TAG, LOAD_PALETTE,
+     assign_point_load_numbers, resource_path,
+     solve_continuous_beam, generate_calculation_report
+ )
+@@ -33,8 +33,9 @@ from dialogs import (
+     get_professional_icon, create_structural_icon,
+     DisplaySettingsDialog, PropertiesDialog, AboutDialog,
+     DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog,
+-    PointLoadDialog, SupportReactionDialog
++    PointLoadDialog, SupportReactionDialog, UpdateAvailableDialog
+ )
++from updater import UpdateCheckThread
+ 
+ 
+ class StructuralAppUI(QMainWindow):
+@@ -173,6 +174,8 @@ class StructuralAppUI(QMainWindow):
+         self.update_fixed_support_button_state()
+         self.update_ui()
+         self.showMaximized()
++        self._update_thread = None
++        QTimer.singleShot(1500, lambda: self.start_update_check(silent=True))
+ 
+     def persist_save_dir(self):
+         try:
+@@ -293,7 +296,10 @@ class StructuralAppUI(QMainWindow):
+         options_menu.addAction(QAction("Display & Graphics Settings...", self, triggered=self.open_display_settings_dialog))
+         options_menu.addSeparator()
+         options_menu.addAction(QAction("Preferences...", self, triggered=self.open_settings_dialog))
+-        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
++        about_menu = menubar.addMenu("&About")
++        about_menu.addAction(QAction("Check for Updates...", self, triggered=self.check_for_updates_manual))
++        about_menu.addSeparator()
++        about_menu.addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
+ 
+         toolbar = QToolBar("Main Toolbar")
+         self.addToolBar(toolbar)
+@@ -360,6 +366,46 @@ class StructuralAppUI(QMainWindow):
+     def open_about_dialog(self):
+         AboutDialog(self).exec()
+ 
++    def check_for_updates_manual(self):
++        self.start_update_check(silent=False)
++
++    def start_update_check(self, silent=True):
++        if self._update_thread is not None and self._update_thread.isRunning():
++            return
++        self._update_thread = UpdateCheckThread(APP_VERSION, self)
++        self._update_thread.finished_check.connect(
++            lambda status, info, s=silent: self._on_update_check_finished(status, info, s)
++        )
++        self._update_thread.start()
++
++    def _on_update_check_finished(self, status, info, silent):
++        if status == 'update_available':
++            tag = str(info.get('tag', ''))
++            skipped = str(self._recent_qsettings.value("skipped_version", "", type=str) or "")
++            if silent and tag and tag == skipped:
++                return
++            dlg = UpdateAvailableDialog(APP_VERSION, info, self)
++            dlg.exec()
++            if dlg.skipped and tag:
++                self._recent_qsettings.setValue("skipped_version", tag)
++                self._recent_qsettings.sync()
++        elif not silent:
++            if status == 'up_to_date':
++                QMessageBox.information(
++                    self, "Up to Date",
++                    f"You are running the latest version of {APP_NAME} (v{APP_VERSION})."
++                )
++            elif status == 'no_release':
++                QMessageBox.information(
++                    self, "No Releases Published",
++                    "No public releases have been published on GitHub yet."
++                )
++            else:
++                QMessageBox.warning(
++                    self, "Update Check Failed",
++                    f"Could not check for updates:\n{info.get('message', 'Network error')}"
++                )
++
+     def file_new(self):
+         if QMessageBox.question(self, "New Project", "Create a new project? Unsaved changes will be cleared.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+             self.save_history()
+diff --git a/setup.iss b/setup.iss
+index b59cc69..65a2e52 100644
+--- a/setup.iss
++++ b/setup.iss
+@@ -1,13 +1,13 @@
+ ; ---------------- Xpert Beam Analysis - Windows Installer ----------------
+ [Setup]
+ AppName=Xpert Beam Analysis
+-AppVerName=Xpert Beam Analysis 1.0.1
+-AppVersion=1.0.1
++AppVerName=Xpert Beam Analysis 1.0.2
++AppVersion=1.0.2
+ AppPublisher=YOUSEF MOHAMMED KESHLAF
+ DefaultDirName={autopf}\XpertBeam
+ DefaultGroupName=Xpert Beam Analysis
+ OutputDir=Output
+-OutputBaseFilename=XpertBeam_v1.0.1_Setup
++OutputBaseFilename=XpertBeam_v1.0.2_Setup
+ SetupIconFile=app_icon.ico
+ Compression=lzma2/ultra64
+ SolidCompression=yes
+diff --git a/updater.py b/updater.py
+new file mode 100644
+index 0000000..6e63e89
+--- /dev/null
++++ b/updater.py
+@@ -0,0 +1,117 @@
++import json
++import ssl
++import urllib.error
++import urllib.request
++from PyQt6.QtCore import QThread, pyqtSignal
++
++from engine import APP_VERSION
++
++GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/ittihadista/XPERT-BEAM-STRUCTURAL-ANALYSIS/releases/latest"
++GITHUB_RELEASES_PAGE = "https://github.com/ittihadista/XPERT-BEAM-STRUCTURAL-ANALYSIS/releases/latest"
++
++
++def parse_semver(ver_str):
++    """Parse a semantic version string into (numeric_tuple, is_prerelease).
++    Returns None if the string cannot be parsed."""
++    if not ver_str:
++        return None
++    s = str(ver_str).strip()
++    if s.startswith(('v', 'V')):
++        s = s[1:].strip()
++    is_pre = False
++    if '-' in s:
++        s, suffix = s.split('-', 1)
++        if suffix.strip():
++            is_pre = True
++    parts = s.split('.')
++    if not parts or not all(p.isdigit() for p in parts):
++        return None
++    return (tuple(int(p) for p in parts), is_pre)
++
++
++def is_newer_version(latest_tag, current_version):
++    """Return True if latest_tag represents a stable release strictly newer
++    than current_version. Pre-release tags are ignored."""
++    parsed_latest = parse_semver(latest_tag)
++    parsed_current = parse_semver(current_version)
++    if parsed_latest is None or parsed_current is None:
++        return False
++    lat_nums, lat_pre = parsed_latest
++    cur_nums, cur_pre = parsed_current
++    if lat_pre:
++        return False
++    max_len = max(len(lat_nums), len(cur_nums))
++    lat_padded = lat_nums + (0,) * (max_len - len(lat_nums))
++    cur_padded = cur_nums + (0,) * (max_len - len(cur_nums))
++    if lat_padded != cur_padded:
++        return lat_padded > cur_padded
++    return cur_pre and not lat_pre
++
++
++def parse_release_payload(data, current_version=APP_VERSION):
++    """Parse GitHub Releases /latest JSON payload into (status, info_dict)."""
++    if not isinstance(data, dict):
++        return ('error', {'message': 'Invalid release response format.'})
++    if data.get('draft', False) or data.get('prerelease', False):
++        return ('up_to_date', {})
++    tag_name = str(data.get('tag_name', '')).strip()
++    if not tag_name:
++        return ('no_release', {'url': GITHUB_RELEASES_PAGE})
++
++    html_url = str(data.get('html_url') or GITHUB_RELEASES_PAGE)
++    dl_url = html_url
++    for asset in data.get('assets', []) or []:
++        name = str(asset.get('name', '')).lower()
++        b_url = asset.get('browser_download_url')
++        if name.endswith('.exe') and b_url:
++            dl_url = str(b_url)
++            break
++
++    if is_newer_version(tag_name, current_version):
++        return ('update_available', {
++            'tag': tag_name,
++            'version': tag_name.lstrip('vV'),
++            'name': str(data.get('name') or tag_name),
++            'body': str(data.get('body') or ''),
++            'download_url': dl_url,
++            'html_url': html_url,
++        })
++    return ('up_to_date', {
++        'tag': tag_name,
++        'version': tag_name.lstrip('vV'),
++    })
++
++
++def check_for_updates_sync(current_version=APP_VERSION, timeout=4):
++    """Query GitHub Releases API synchronously with a short timeout."""
++    req = urllib.request.Request(
++        GITHUB_LATEST_RELEASE_API,
++        headers={
++            'User-Agent': f'XpertBeamAnalysis/{current_version}',
++            'Accept': 'application/vnd.github+json',
++        },
++    )
++    ctx = ssl.create_default_context()
++    try:
++        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
++            raw = resp.read().decode('utf-8')
++            data = json.loads(raw)
++            return parse_release_payload(data, current_version)
++    except urllib.error.HTTPError as e:
++        if e.code == 404:
++            return ('no_release', {'url': GITHUB_RELEASES_PAGE})
++        return ('error', {'message': f'HTTP {e.code}: {e.reason}'})
++    except Exception as e:
++        return ('error', {'message': str(e)})
++
++
++class UpdateCheckThread(QThread):
++    finished_check = pyqtSignal(str, dict)
++
++    def __init__(self, current_version=APP_VERSION, parent=None):
++        super().__init__(parent)
++        self.current_version = current_version
++
++    def run(self):
++        status, info = check_for_updates_sync(self.current_version)
++        self.finished_check.emit(status, info)

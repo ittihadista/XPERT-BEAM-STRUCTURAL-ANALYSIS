@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.1"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.0.2"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, built-in GitHub Releases update checking, and print/PDF export.
 
 ---
 
@@ -13,8 +13,9 @@ XPERT BEAM STRUCTURAL ANALYSIS/
 ├── main.py                # Main window (StructuralAppUI), menus/toolbar, table, file I/O, app entry point
 ├── engine.py              # Pure structural analysis engine (factoring, Slope-Deflection solver, report generator)
 ├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
-├── dialogs.py             # PyQt6 dialogs (Settings/Preferences, Properties, Display, Report, Print, About) & SVG icons
-├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.1_Setup.exe)
+├── dialogs.py             # PyQt6 dialogs (About, UpdateAvailable, Settings, Properties, Display, Report, Print, PointLoad, SupportReaction) & SVG icons
+├── updater.py             # Stdlib GitHub Releases update checker (semver comparison, .exe asset extraction, UpdateCheckThread)
+├── setup.iss              # Inno Setup installer script (outputs Output\XpertBeam_v1.0.2_Setup.exe)
 ├── XpertBeam.spec         # Active PyInstaller build specification (outputs dist\XpertBeam\XpertBeam.exe)
 ├── app_icon.ico           # Multi-size Windows application icon (16..256)
 ├── app_logo.png           # 256x256 RGBA application logo for AboutDialog
@@ -95,3 +96,4 @@ Every future feature, bug fix, or refactor **MUST** follow sequential Semantic V
    - Keep `diffs/` tracked/synced in the repository (amend or follow-up commit if needed, or export before tagging).
 4. **Tag & Push to GitHub**:
    - Tag the release if applicable (`git tag vX.Y.Z`) and push commits + tags to `origin`.
+   - For public releases, also publish a **GitHub Release** for `vX.Y.Z` with the compiled `.exe` installer (`Output\XpertBeam_vX.Y.Z_Setup.exe`) attached so the built-in update checker (`updater.py`) can detect and download it.

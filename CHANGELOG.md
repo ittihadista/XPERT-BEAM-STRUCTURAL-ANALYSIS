@@ -4,6 +4,17 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.0.2] - 2026-12-17
+### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
+- **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
+- **Clickable Facebook Link (`dialogs.py`)**: Added `Xpert Beam Page` link (`https://www.facebook.com/share/1DpiVkrtsH/`) with `PointingHandCursor`.
+- **One-Click Email Copy (`dialogs.py`)**: Kept `Alittihad_EC@outlook.com` in `#003366` with no underline and mouse selection, and added a **Copy** button that copies to clipboard and displays `"Copied ✓"` for 2 seconds.
+- **GitHub Releases Update Checker (`updater.py`, `dialogs.py`, `main.py`)**:
+  - Added `updater.py` using stdlib (`urllib.request`, `json`, `ssl`) with semantic version comparison, `.exe` asset URL extraction, and background `UpdateCheckThread`.
+  - Added `UpdateAvailableDialog` with release notes, **Download Update**, **Skip This Version** (`QSettings`), and **Later**.
+  - Added silent startup check (`QTimer.singleShot(1500, ...)`) and manual **Check for Updates...** in both the `About` menu and `AboutDialog`.
+- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`)**: Added `updater` and `ssl` to `hiddenimports`, bumped `APP_VERSION` to `"1.0.2"`, and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.2_Setup.exe`.
+
 ## [v1.0.1] - 2026-12-17
 ### Application Icon & About Dialog Logo Update
 - **Icon & Logo Assets (`app_icon.ico`, `app_logo.png`)**: Generated a cropped, centered multi-size Windows icon (`16, 24, 32, 48, 64, 128, 256`) and `256x256` RGBA logo from `icon_source.png` using LANCZOS resampling.
@@ -107,6 +118,17 @@ The format follows [Semantic Versioning](https://semver.org/).
 - **UI & Conflict Handling**: Added **Add Fixed Support** to `Edit` menu and toolbar (`fixed_support` SVG icon), table rows for active fixed supports (deletable via Delete Selected Item), and mutual confirmation prompts when replacing an existing Cantilever ↔ Fixed Support on the same end.
 - **Slope-Deflection Solver & Report**: Enforced $\theta_1 = 0$ / $\theta_{NS+1} = 0$ in `run_vba_analysis_engine()`, updated `Mus` and `m_moment_full` integration for fixed-end moments, added fixed-wall rendering in `MplCanvas.draw_results()`, and documented end support conditions in `show_detailed_calculation_report()`.
 - Bumped `APP_VERSION` in `main.py` to `1.1.0`.
+
+## [v1.0.2] - 2026-12-17
+### About Dialog Polish, Social/Email UX & GitHub Releases Update Checker
+- **About Dialog Layout (`dialogs.py`)**: Refactored `AboutDialog` with a borderless `QScrollArea`, `560px` width, screen-aware height cap (`min(650, avail_h - 50)`), and clean `QFrame` / `QLabel` blocks so Arabic/English text and contact rows never clip on `1280x720` or `1366x768` screens.
+- **Clickable Facebook Link (`dialogs.py`)**: Added `Xpert Beam Page` link (`https://www.facebook.com/share/1DpiVkrtsH/`) with `PointingHandCursor`.
+- **One-Click Email Copy (`dialogs.py`)**: Kept `Alittihad_EC@outlook.com` in `#003366` with no underline and mouse selection, and added a **Copy** button that copies to clipboard and displays `"Copied ✓"` for 2 seconds.
+- **GitHub Releases Update Checker (`updater.py`, `dialogs.py`, `main.py`)**:
+  - Added `updater.py` using stdlib (`urllib.request`, `json`, `ssl`) with semantic version comparison, `.exe` asset URL extraction, and background `UpdateCheckThread`.
+  - Added `UpdateAvailableDialog` with release notes, **Download Update**, **Skip This Version** (`QSettings`), and **Later**.
+  - Added silent startup check (`QTimer.singleShot(1500, ...)`) and manual **Check for Updates...** in both the `About` menu and `AboutDialog`.
+- **Packaging & Installer (`XpertBeam.spec`, `setup.iss`)**: Added `updater` and `ssl` to `hiddenimports`, bumped `APP_VERSION` to `"1.0.2"`, and rebuilt `dist\XpertBeam\XpertBeam.exe` and `Output\XpertBeam_v1.0.2_Setup.exe`.
 
 ## [v1.0.1] - 2026-12-17
 ### Visual & Diagram Styling Upgrade

@@ -17,14 +17,14 @@ from PyQt6.QtGui import (
     QAction, QKeySequence, QPainter, QGuiApplication, QColor,
     QFont, QIcon, QPixmap, QPageSize, QPageLayout, QPalette
 )
-from PyQt6.QtCore import Qt, QStandardPaths, QSize, QSettings
+from PyQt6.QtCore import Qt, QStandardPaths, QSize, QSettings, QTimer
 from PyQt6.QtPrintSupport import QPrinter, QPrintPreviewDialog
 
 import matplotlib
 matplotlib.use('QtAgg')
 
 from engine import (
-    APP_NAME, APP_TAG, LOAD_PALETTE,
+    APP_NAME, APP_VERSION, APP_TAG, LOAD_PALETTE,
     assign_point_load_numbers, resource_path,
     solve_continuous_beam, generate_calculation_report
 )
@@ -33,8 +33,9 @@ from dialogs import (
     get_professional_icon, create_structural_icon,
     DisplaySettingsDialog, PropertiesDialog, AboutDialog,
     DetailedCalculationReportDialog, SettingsDialog, PrintOptionsDialog,
-    PointLoadDialog, SupportReactionDialog
+    PointLoadDialog, SupportReactionDialog, UpdateAvailableDialog
 )
+from updater import UpdateCheckThread
 
 
 class StructuralAppUI(QMainWindow):
@@ -173,6 +174,8 @@ class StructuralAppUI(QMainWindow):
         self.update_fixed_support_button_state()
         self.update_ui()
         self.showMaximized()
+        self._update_thread = None
+        QTimer.singleShot(1500, lambda: self.start_update_check(silent=True))
 
     def persist_save_dir(self):
         try:
@@ -293,7 +296,10 @@ class StructuralAppUI(QMainWindow):
         options_menu.addAction(QAction("Display & Graphics Settings...", self, triggered=self.open_display_settings_dialog))
         options_menu.addSeparator()
         options_menu.addAction(QAction("Preferences...", self, triggered=self.open_settings_dialog))
-        menubar.addMenu("&About").addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
+        about_menu = menubar.addMenu("&About")
+        about_menu.addAction(QAction("Check for Updates...", self, triggered=self.check_for_updates_manual))
+        about_menu.addSeparator()
+        about_menu.addAction(QAction(f"About {APP_NAME}...", self, triggered=self.open_about_dialog))
 
         toolbar = QToolBar("Main Toolbar")
         self.addToolBar(toolbar)
@@ -359,6 +365,46 @@ class StructuralAppUI(QMainWindow):
 
     def open_about_dialog(self):
         AboutDialog(self).exec()
+
+    def check_for_updates_manual(self):
+        self.start_update_check(silent=False)
+
+    def start_update_check(self, silent=True):
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+        self._update_thread = UpdateCheckThread(APP_VERSION, self)
+        self._update_thread.finished_check.connect(
+            lambda status, info, s=silent: self._on_update_check_finished(status, info, s)
+        )
+        self._update_thread.start()
+
+    def _on_update_check_finished(self, status, info, silent):
+        if status == 'update_available':
+            tag = str(info.get('tag', ''))
+            skipped = str(self._recent_qsettings.value("skipped_version", "", type=str) or "")
+            if silent and tag and tag == skipped:
+                return
+            dlg = UpdateAvailableDialog(APP_VERSION, info, self)
+            dlg.exec()
+            if dlg.skipped and tag:
+                self._recent_qsettings.setValue("skipped_version", tag)
+                self._recent_qsettings.sync()
+        elif not silent:
+            if status == 'up_to_date':
+                QMessageBox.information(
+                    self, "Up to Date",
+                    f"You are running the latest version of {APP_NAME} (v{APP_VERSION})."
+                )
+            elif status == 'no_release':
+                QMessageBox.information(
+                    self, "No Releases Published",
+                    "No public releases have been published on GitHub yet."
+                )
+            else:
+                QMessageBox.warning(
+                    self, "Update Check Failed",
+                    f"Could not check for updates:\n{info.get('message', 'Network error')}"
+                )
 
     def file_new(self):
         if QMessageBox.question(self, "New Project", "Create a new project? Unsaved changes will be cleared.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:

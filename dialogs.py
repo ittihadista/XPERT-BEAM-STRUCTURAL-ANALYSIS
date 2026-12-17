@@ -4,10 +4,11 @@ import numpy as np
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFormLayout, QComboBox, QColorDialog, QCheckBox, QLineEdit, QTextEdit,
-    QFileDialog, QMessageBox, QGroupBox, QRadioButton, QDoubleSpinBox
+    QFileDialog, QMessageBox, QGroupBox, QRadioButton, QDoubleSpinBox,
+    QScrollArea, QFrame, QWidget
 )
-from PyQt6.QtGui import QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon
-from PyQt6.QtCore import Qt, QPoint, QByteArray
+from PyQt6.QtGui import QPainter, QGuiApplication, QColor, QFont, QIcon, QPixmap, QPen, QPolygon, QDesktopServices
+from PyQt6.QtCore import Qt, QPoint, QByteArray, QTimer, QUrl
 
 from engine import APP_NAME, APP_VERSION, APP_TAG, resource_path
 
@@ -316,8 +317,26 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"About {APP_NAME}")
-        self.setFixedSize(520, 565)
-        layout = QVBoxLayout(self)
+        self.setMinimumWidth(560)
+
+        screen = QGuiApplication.primaryScreen()
+        avail_h = screen.availableGeometry().height() if screen else 720
+        target_h = min(650, max(460, avail_h - 50))
+        self.setMaximumHeight(max(460, avail_h - 40))
+
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(14, 12, 14, 12)
+        outer_layout.setSpacing(8)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+
+        body_widget = QWidget()
+        layout = QVBoxLayout(body_widget)
+        layout.setContentsMargins(4, 2, 4, 2)
+        layout.setSpacing(8)
 
         logo_path = resource_path("app_logo.png")
         if os.path.isfile(logo_path):
@@ -326,78 +345,220 @@ class AboutDialog(QDialog):
                 logo_lbl = QLabel()
                 logo_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 logo_lbl.setPixmap(
-                    logo_pm.scaled(88, 88, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                    logo_pm.scaled(78, 78, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
                 )
                 layout.addWidget(logo_lbl)
 
         title_lbl = QLabel(APP_NAME)
-        title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
+        title_lbl.setStyleSheet("font-size: 15pt; font-weight: bold; color: #003366;")
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         sub_lbl = QLabel("Continuous Beam Structural Analysis Engine")
         sub_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
         sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        about_html = (
-            "<div dir='rtl' style='font-size: 10pt; color: #222222; line-height: 1.45;'>"
-            "<b>عن التطبيق (About):</b><br>"
-            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.<br>"
-            "يهدف التطبيق إلى تقديم تجربة تعليمية وهندسية تفاعلية تتيح للمهندس والطالب استعراض خطوات الحل اليدوي وقيم القص والعزوم."
-            "</div>"
-        )
-        about_lbl = QLabel(about_html)
-        about_lbl.setWordWrap(True)
-        about_lbl.setTextFormat(Qt.TextFormat.RichText)
-
-        meta_html = (
-            f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
-            f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
-            f"<b>Version:</b> {APP_VERSION}<br>"
-            f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
-            f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
-            f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
-            f"<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF"
-            f"</div>"
-        )
-        meta_lbl = QLabel(meta_html)
-        meta_lbl.setWordWrap(True)
-        meta_lbl.setTextFormat(Qt.TextFormat.RichText)
-
-        contact_html = (
-            "<div style='font-size: 9.5pt; color: #003366; background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
-            "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
-            "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
-            "• <b>Address:</b> Tripoli - Libya<br>"
-            '• <b>E-Mail:</b> <span style="color: #003366;">Alittihad_EC@outlook.com</span><br>'
-            "• <b>Tel:</b> 00218920959914<br>"
-            "• <b>WhatsApp:</b> 00218920959914<br>"
-            "• <b>Facebook:</b> -"
-            "</div>"
-        )
-        contact_lbl = QLabel(contact_html)
-        contact_lbl.setWordWrap(True)
-        contact_lbl.setTextFormat(Qt.TextFormat.RichText)
-        contact_lbl.setOpenExternalLinks(True)
-
         layout.addWidget(title_lbl)
         layout.addWidget(sub_lbl)
-        layout.addSpacing(6)
-        layout.addWidget(about_lbl)
-        layout.addSpacing(6)
-        layout.addWidget(meta_lbl)
-        layout.addSpacing(6)
-        layout.addWidget(contact_lbl)
+
+        about_box = QFrame()
+        about_box.setStyleSheet("QFrame { background-color: #ffffff; border: 1px solid #e1e6ed; border-radius: 6px; }")
+        about_v = QVBoxLayout(about_box)
+        about_v.setContentsMargins(10, 8, 10, 8)
+        about_v.setSpacing(4)
+        about_hdr = QLabel("عن التطبيق (About):")
+        about_hdr.setAlignment(Qt.AlignmentFlag.AlignRight)
+        about_hdr.setStyleSheet("font-size: 10pt; font-weight: bold; color: #003366; border: none;")
+        about_txt = QLabel(
+            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.\n"
+            "يهدف التطبيق إلى تقديم تجربة تعليمية وهندسية تفاعلية تتيح للمهندس والطالب استعراض خطوات الحل اليدوي وقيم القص والعزوم."
+        )
+        about_txt.setWordWrap(True)
+        about_txt.setAlignment(Qt.AlignmentFlag.AlignRight)
+        about_txt.setStyleSheet("font-size: 9.5pt; color: #222222; border: none;")
+        about_v.addWidget(about_hdr)
+        about_v.addWidget(about_txt)
+        layout.addWidget(about_box)
+
+        meta_box = QFrame()
+        meta_box.setStyleSheet("QFrame { background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; }")
+        meta_v = QVBoxLayout(meta_box)
+        meta_v.setContentsMargins(10, 8, 10, 8)
+        meta_v.setSpacing(4)
+        lbl_name_ver = QLabel(f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis &nbsp;|&nbsp; <b>Version:</b> {APP_VERSION}")
+        lbl_name_ver.setWordWrap(True)
+        lbl_name_ver.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        lbl_lic = QLabel('<b>الترخيص (License):</b> <span style="color: green; font-weight: bold;">التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span>')
+        lbl_lic.setWordWrap(True)
+        lbl_lic.setAlignment(Qt.AlignmentFlag.AlignRight)
+        lbl_lic.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        lbl_dev_ar = QLabel("<b>إعداد:</b> المهندس يوسف محمد كشلاف")
+        lbl_dev_ar.setAlignment(Qt.AlignmentFlag.AlignRight)
+        lbl_dev_ar.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        lbl_dev_en = QLabel("<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF")
+        lbl_dev_en.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        meta_v.addWidget(lbl_name_ver)
+        meta_v.addWidget(lbl_lic)
+        meta_v.addWidget(lbl_dev_ar)
+        meta_v.addWidget(lbl_dev_en)
+        layout.addWidget(meta_box)
+
+        contact_box = QFrame()
+        contact_box.setStyleSheet("QFrame { background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; }")
+        contact_v = QVBoxLayout(contact_box)
+        contact_v.setContentsMargins(10, 8, 10, 8)
+        contact_v.setSpacing(4)
+        c_hdr = QLabel("<b>بيانات التواصل (Contact Info):</b><br>للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:")
+        c_hdr.setWordWrap(True)
+        c_hdr.setAlignment(Qt.AlignmentFlag.AlignRight)
+        c_hdr.setStyleSheet("font-size: 9.5pt; color: #003366; border: none;")
+        contact_v.addWidget(c_hdr)
+
+        lbl_addr = QLabel("• <b>Address:</b> Tripoli - Libya")
+        lbl_addr.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        contact_v.addWidget(lbl_addr)
+
+        email_row = QHBoxLayout()
+        email_row.setContentsMargins(0, 0, 0, 0)
+        email_row.setSpacing(8)
+        lbl_email_prefix = QLabel("• <b>E-Mail:</b>")
+        lbl_email_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        self.lbl_email_val = QLabel("Alittihad_EC@outlook.com")
+        self.lbl_email_val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.lbl_email_val.setStyleSheet("font-size: 9.5pt; font-weight: bold; color: #003366; text-decoration: none; border: none;")
+        self.btn_copy_email = QPushButton("Copy")
+        self.btn_copy_email.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._copy_btn_default_style = (
+            "QPushButton { background-color: #eef1f5; color: #003366; border: 1px solid #b8c4d4; "
+            "border-radius: 4px; padding: 2px 10px; font-size: 8.5pt; font-weight: bold; }"
+            "QPushButton:hover { background-color: #dce4ef; }"
+        )
+        self._copy_btn_ok_style = (
+            "QPushButton { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #2e7d32; "
+            "border-radius: 4px; padding: 2px 10px; font-size: 8.5pt; font-weight: bold; }"
+        )
+        self.btn_copy_email.setStyleSheet(self._copy_btn_default_style)
+        self.btn_copy_email.clicked.connect(self._copy_email_address)
+        email_row.addWidget(lbl_email_prefix)
+        email_row.addWidget(self.lbl_email_val)
+        email_row.addWidget(self.btn_copy_email)
+        email_row.addStretch()
+        contact_v.addLayout(email_row)
+
+        lbl_tel = QLabel("• <b>Tel / WhatsApp:</b> 00218920959914")
+        lbl_tel.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        contact_v.addWidget(lbl_tel)
+
+        fb_row = QHBoxLayout()
+        fb_row.setContentsMargins(0, 0, 0, 0)
+        fb_row.setSpacing(6)
+        lbl_fb_prefix = QLabel("• <b>Facebook:</b>")
+        lbl_fb_prefix.setStyleSheet("font-size: 9.5pt; color: #1a1a1a; border: none;")
+        self.fb_url = "https://www.facebook.com/share/1DpiVkrtsH/"
+        self.lbl_fb_link = QLabel(f'<a href="{self.fb_url}" style="color: #003366; text-decoration: none; font-weight: bold;">Xpert Beam Page</a>')
+        self.lbl_fb_link.setOpenExternalLinks(True)
+        self.lbl_fb_link.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lbl_fb_link.setToolTip(self.fb_url)
+        self.lbl_fb_link.setStyleSheet("font-size: 9.5pt; border: none;")
+        fb_row.addWidget(lbl_fb_prefix)
+        fb_row.addWidget(self.lbl_fb_link)
+        fb_row.addStretch()
+        contact_v.addLayout(fb_row)
+
+        layout.addWidget(contact_box)
         layout.addStretch()
 
-        btn_close = QPushButton("Close")
-        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px;")
-        btn_close.clicked.connect(self.accept)
+        scroll.setWidget(body_widget)
+        outer_layout.addWidget(scroll, 1)
+
         btn_layout = QHBoxLayout()
+        btn_updates = QPushButton("Check for Updates...")
+        btn_updates.setStyleSheet("background-color: #eef1f5; color: #003366; border: 1px solid #b8c4d4; font-weight: bold; padding: 6px 14px; border-radius: 4px;")
+        btn_updates.clicked.connect(self._trigger_update_check)
+        btn_close = QPushButton("Close")
+        btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px; border-radius: 4px;")
+        btn_close.clicked.connect(self.accept)
+        btn_layout.addWidget(btn_updates)
         btn_layout.addStretch()
         btn_layout.addWidget(btn_close)
-        btn_layout.addStretch()
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
+
+        self.resize(560, target_h)
         center_on_primary_screen(self)
+
+    def _copy_email_address(self):
+        QApplication.clipboard().setText("Alittihad_EC@outlook.com")
+        self.btn_copy_email.setText("Copied ✓")
+        self.btn_copy_email.setStyleSheet(self._copy_btn_ok_style)
+        QTimer.singleShot(2000, self._reset_copy_button)
+
+    def _reset_copy_button(self):
+        try:
+            self.btn_copy_email.setText("Copy")
+            self.btn_copy_email.setStyleSheet(self._copy_btn_default_style)
+        except RuntimeError:
+            pass
+
+    def _trigger_update_check(self):
+        p = self.parent()
+        if p is not None and hasattr(p, 'check_for_updates_manual'):
+            p.check_for_updates_manual()
+
+
+class UpdateAvailableDialog(QDialog):
+    """Dialog shown when a newer GitHub Release is available."""
+    def __init__(self, current_version, release_info, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(f"{APP_NAME} - Update Available")
+        self.setMinimumWidth(500)
+        self.resize(520, 400)
+        self.skipped = False
+        self.download_url = release_info.get('download_url') or release_info.get('html_url', '')
+
+        layout = QVBoxLayout(self)
+        hdr = QLabel(f"A new version of {APP_NAME} is available!")
+        hdr.setStyleSheet("font-size: 13pt; font-weight: bold; color: #003366;")
+        layout.addWidget(hdr)
+
+        ver_lbl = QLabel(
+            f"<b>Current Version:</b> {current_version} &nbsp;&nbsp;→&nbsp;&nbsp; "
+            f"<b>Latest Version:</b> <span style='color: #1b5e20;'>{release_info.get('version', '')}</span>"
+        )
+        ver_lbl.setStyleSheet("font-size: 10pt; color: #1a1a1a;")
+        layout.addWidget(ver_lbl)
+
+        notes_lbl = QLabel("Release Notes:")
+        notes_lbl.setStyleSheet("font-weight: bold; color: #003366; margin-top: 6px;")
+        layout.addWidget(notes_lbl)
+
+        notes_box = QTextEdit()
+        notes_box.setReadOnly(True)
+        body_txt = (release_info.get('body') or '').strip() or "No release notes provided."
+        notes_box.setPlainText(body_txt)
+        notes_box.setStyleSheet("background-color: #fdfdfd; border: 1px solid #d8e1eb; font-size: 9.5pt;")
+        layout.addWidget(notes_box, 1)
+
+        btn_row = QHBoxLayout()
+        btn_skip = QPushButton("Skip This Version")
+        btn_skip.clicked.connect(self._on_skip)
+        btn_later = QPushButton("Later")
+        btn_later.clicked.connect(self.reject)
+        btn_download = QPushButton("Download Update")
+        btn_download.setStyleSheet("background-color: #1b5e20; color: white; font-weight: bold; padding: 6px 16px; border-radius: 4px;")
+        btn_download.clicked.connect(self._on_download)
+        btn_row.addWidget(btn_skip)
+        btn_row.addStretch()
+        btn_row.addWidget(btn_later)
+        btn_row.addWidget(btn_download)
+        layout.addLayout(btn_row)
+        center_on_primary_screen(self)
+
+    def _on_skip(self):
+        self.skipped = True
+        self.reject()
+
+    def _on_download(self):
+        if self.download_url:
+            QDesktopServices.openUrl(QUrl(self.download_url))
+        self.accept()
 
 
 class DetailedCalculationReportDialog(QDialog):
