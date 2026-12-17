@@ -4,6 +4,21 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.0] - 2026-12-17
+### Envelope Analysis (Live Load Patterning)
+- **Pattern Case Generator & Envelope Solver (`engine.py`)**:
+  - Added `solve_envelope_beam()`, `_generate_pattern_cases()`, and `_filter_loads_for_pattern()`, automatically invoked when `Service Loads` mode and `Enable Envelope Analysis` are active (falling back to single-case `solve_continuous_beam` when no Live loads exist).
+  - Evaluates deduplicated pattern cases: All Loaded, Dead Only, Odd Spans, Even Spans, Adjacent Spans over every interior support $k$, and Cantilever cases, applying 100% factored Dead loads ($\gamma_D \cdot D$) and clipped factored Live loads ($\gamma_L \cdot L$).
+  - Aggregates element-wise `v_shear_max`/`v_shear_min`, `m_moment_max`/`m_moment_min`, and `reactions_max`/`reactions_min`.
+- **Envelope Visualization (`canvas.py`)**:
+  - Added `[Envelope - N Cases]` title badge, governing maximum support reactions, dual-curve filled SFD/BMD envelopes (`alpha=0.22`), and non-overlapping governing support/span annotations.
+- **Live Section Hover Readout (`main.py`, `canvas.py`)**:
+  - Displays governing `min / max` shear (`F`) and bending moment (`M`) ranges when hovering over Envelope diagrams.
+- **Calculation Report (`engine.py`)**:
+  - Added `SECTION 3: ENVELOPE ANALYSIS SUMMARY` with evaluated pattern cases, load factors, governing reactions, governing support negative moments, and governing span positive moments.
+- **UI Polish (`dialogs.py`)**: Escaped ampersands (`&&`) in `SettingsDialog` labels (`Load && Analysis Settings`, `Service Loads (Dead && Live)`).
+- Bumped `APP_VERSION` in `engine.py` to `1.3.0`.
+
 ## [v1.2.0] - 2026-12-17
 ### Modular Architecture Refactoring
 - Split monolithic `main.py` into four focused modules while preserving `main.py` as the entry point and full `.xpt` backward compatibility:

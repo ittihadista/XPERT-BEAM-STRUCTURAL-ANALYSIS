@@ -30,7 +30,7 @@ class MplCanvas(FigureCanvas):
         self.hover_callback = None
         self.mpl_connect('motion_notify_event', self.on_mouse_move)
 
-    def draw_custom_hatch(self, ax, x_data, y_data, color, spacing):
+    def draw_custom_hatch(self, ax, x_data, y_data, color, spacing, y_lower=None):
         if len(x_data) < 2 or spacing <= 0:
             return
         x_min, x_max = min(x_data), max(x_data)
@@ -40,11 +40,11 @@ class MplCanvas(FigureCanvas):
         current_x = x_min
         while current_x <= x_max:
             y_val = np.interp(current_x, x_data, y_data)
-            if abs(y_val) < 1e-6:
+            y_lo = np.interp(current_x, x_data, y_lower) if y_lower is not None else 0.0
+            if abs(y_val - y_lo) < 1e-6:
                 current_x += spacing
                 continue
-            y_start, y_end = 0.0, y_val
-            ax.vlines(current_x, min(y_start, y_end), max(y_start, y_end),
+            ax.vlines(current_x, min(y_lo, y_val), max(y_lo, y_val),
                       color=color, linewidth=0.8, alpha=0.5)
             current_x += spacing
 
@@ -233,7 +233,13 @@ class MplCanvas(FigureCanvas):
                                                             color=color, lw=1.5))
 
         beam_name = os.path.splitext(os.path.basename(self.parent_window.current_file_path))[0] if self.parent_window and getattr(self.parent_window, 'current_file_path', None) else "B1"
-        self.axes_beam.text(0.0, 1.08, f"Analysis of {beam_name}", transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
+        is_envelope = bool(analysis_results.get('is_envelope', False))
+        if is_envelope:
+            n_cases = len(analysis_results.get('envelope_cases', []))
+            title_str = f"Analysis of {beam_name} [Envelope - {n_cases} Cases]"
+        else:
+            title_str = f"Analysis of {beam_name}"
+        self.axes_beam.text(0.0, 1.08, title_str, transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
         self.axes_beam.set_xlim(x_min_lim, x_max_lim)
         self.axes_beam.set_ylim(_bot, _top)
         self.axes_beam.axis('off')
@@ -322,23 +328,47 @@ class MplCanvas(FigureCanvas):
         bmd_hatch_spacing = self.display_settings.get('bmd_hatch_spacing', 0.15)
 
         if len(x_shear_full) > 0:
-            self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
-            self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
-            if sfd_hatch_enabled:
-                self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
-            self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
-            for x_p in sorted_drop_x:
-                if cat_map[round(x_p, 6)] == 'zero':
-                    continue
-                idx_left = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
-                idx_right = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
-                v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
-                if abs(v_left) > 0.1:
-                    self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left >= 0 else -11),
-                                             ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
-                if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
-                    self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
-                                             ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+            if is_envelope:
+                v_max_arr = np.array(analysis_results.get('v_shear_max', v_shear_full))
+                v_min_arr = np.array(analysis_results.get('v_shear_min', v_shear_full))
+                self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0)
+                self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0)
+                self.axes_shear.fill_between(x_shear_full, v_min_arr, v_max_arr, color=sfd_hex, alpha=0.22)
+                if sfd_hatch_enabled:
+                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_max_arr, sfd_hex, sfd_hatch_spacing, y_lower=v_min_arr)
+                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0)
+                for x_p in support_x:
+                    idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
+                    idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
+                    vmax_l, vmin_l = v_max_arr[idx_l], v_min_arr[idx_l]
+                    vmax_r, vmin_r = v_max_arr[idx_r], v_min_arr[idx_r]
+                    if abs(vmax_l) > 0.1 or abs(vmin_l) > 0.1:
+                        v_show_l = vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l
+                        self.axes_shear.annotate(f'{v_show_l:.1f}', (x_p, v_show_l), textcoords="offset points", xytext=(-4, 4 if v_show_l >= 0 else -11),
+                                                 ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+                    if abs(vmax_r) > 0.1 or abs(vmin_r) > 0.1:
+                        v_show_r = vmax_r if abs(vmax_r) >= abs(vmin_r) else vmin_r
+                        if abs(v_show_r - (vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l)) > 0.5 or x_p == support_x[0]:
+                            self.axes_shear.annotate(f'{v_show_r:.1f}', (x_p, v_show_r), textcoords="offset points", xytext=(4, 4 if v_show_r >= 0 else -11),
+                                                     ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+            else:
+                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
+                self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
+                if sfd_hatch_enabled:
+                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
+                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
+                for x_p in sorted_drop_x:
+                    if cat_map[round(x_p, 6)] == 'zero':
+                        continue
+                    idx_left = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
+                    idx_right = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
+                    v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
+                    if abs(v_left) > 0.1:
+                        self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left >= 0 else -11),
+                                                 ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+                    if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
+                        self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
+                                                 ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
 
         self.axes_shear.axhline(0, color=sfd_hex, lw=1.3)
         self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
@@ -346,33 +376,66 @@ class MplCanvas(FigureCanvas):
         self.axes_shear.tick_params(labelbottom=False, bottom=False)
 
         if len(x_moment_full) > 0:
-            plot_m = [-m for m in m_moment_full]
-            self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
-            self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
-            if bmd_hatch_enabled:
-                self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
-            self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
+            if is_envelope:
+                m_max_arr = np.array(analysis_results.get('m_moment_max', m_moment_full))
+                m_min_arr = np.array(analysis_results.get('m_moment_min', m_moment_full))
+                plot_m_max = -m_max_arr
+                plot_m_min = -m_min_arr
+                self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0)
+                self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0)
+                self.axes_moment.fill_between(x_moment_full, plot_m_max, plot_m_min, color=bmd_hex, alpha=0.22)
+                if bmd_hatch_enabled:
+                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m_min, bmd_hex, bmd_hatch_spacing, y_lower=plot_m_max)
+                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0)
 
-            for i, x_supp in enumerate(support_x):
-                idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
-                m_val = m_moment_full[idx]
-                plot_y = plot_m[idx]
-                offset_y = 5 if plot_y >= 0 else -12
-                self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
-                                          ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+                for i, x_supp in enumerate(support_x):
+                    idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
+                    m_val = m_min_arr[idx]
+                    plot_y = plot_m_min[idx]
+                    offset_y = 5 if plot_y >= 0 else -12
+                    self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
+                                              ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
 
-            for s_i in range(len(spans)):
-                s_st, s_en = support_x[s_i], support_x[s_i + 1]
-                mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
-                if np.any(mask):
-                    x_span, m_span = x_moment_full[mask], m_moment_full[mask]
-                    max_idx = np.argmax(m_span)
-                    max_m, peak_x = m_span[max_idx], x_span[max_idx]
-                    if max_m > 1e-2:
-                        plot_y_peak = -max_m
-                        self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
-                                                  ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
-                                                  bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+                for s_i in range(len(spans)):
+                    s_st, s_en = support_x[s_i], support_x[s_i + 1]
+                    mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
+                    if np.any(mask):
+                        x_span, m_span = x_moment_full[mask], m_max_arr[mask]
+                        max_idx = np.argmax(m_span)
+                        max_m, peak_x = m_span[max_idx], x_span[max_idx]
+                        if max_m > 1e-2:
+                            plot_y_peak = -max_m
+                            self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
+                                                      ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
+                                                      bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+            else:
+                plot_m = [-m for m in m_moment_full]
+                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
+                self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
+                if bmd_hatch_enabled:
+                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
+                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
+
+                for i, x_supp in enumerate(support_x):
+                    idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
+                    m_val = m_moment_full[idx]
+                    plot_y = plot_m[idx]
+                    offset_y = 5 if plot_y >= 0 else -12
+                    self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
+                                              ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+
+                for s_i in range(len(spans)):
+                    s_st, s_en = support_x[s_i], support_x[s_i + 1]
+                    mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
+                    if np.any(mask):
+                        x_span, m_span = x_moment_full[mask], m_moment_full[mask]
+                        max_idx = np.argmax(m_span)
+                        max_m, peak_x = m_span[max_idx], x_span[max_idx]
+                        if max_m > 1e-2:
+                            plot_y_peak = -max_m
+                            self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
+                                                      ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
+                                                      bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
 
             y_min_cur, y_max_cur = self.axes_moment.get_ylim()
             span_y = max(abs(y_max_cur - y_min_cur), 1.0)
@@ -420,4 +483,11 @@ class MplCanvas(FigureCanvas):
         m_moment_full = np.array(self.analysis_results.get('m_moment_full', []))
         if len(x_shear_full) > 0:
             idx = int(np.argmin(np.abs(x_shear_full - x_pos)))
-            self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])
+            if self.analysis_results.get('is_envelope', False):
+                v_min = self.analysis_results.get('v_shear_min', v_shear_full)
+                v_max = self.analysis_results.get('v_shear_max', v_shear_full)
+                m_min = self.analysis_results.get('m_moment_min', m_moment_full)
+                m_max = self.analysis_results.get('m_moment_max', m_moment_full)
+                self.hover_callback(x_shear_full[idx], (v_min[idx], v_max[idx]), (m_min[idx], m_max[idx]))
+            else:
+                self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])

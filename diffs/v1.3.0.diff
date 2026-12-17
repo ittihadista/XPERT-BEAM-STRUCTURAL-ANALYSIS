@@ -1,0 +1,587 @@
+﻿commit 08a9b8af158011690bc82880f0c28c7d29db7e22
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 14:48:22 2026 +0200
+
+    v1.3.0: Implement Live Load Patterning Envelope Analysis, rendering, hover readout, and report
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 39ca8cc..fdad5f9 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,21 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.3.0] - 2026-12-17
++### Envelope Analysis (Live Load Patterning)
++- **Pattern Case Generator & Envelope Solver (`engine.py`)**:
++  - Added `solve_envelope_beam()`, `_generate_pattern_cases()`, and `_filter_loads_for_pattern()`, automatically invoked when `Service Loads` mode and `Enable Envelope Analysis` are active (falling back to single-case `solve_continuous_beam` when no Live loads exist).
++  - Evaluates deduplicated pattern cases: All Loaded, Dead Only, Odd Spans, Even Spans, Adjacent Spans over every interior support $k$, and Cantilever cases, applying 100% factored Dead loads ($\gamma_D \cdot D$) and clipped factored Live loads ($\gamma_L \cdot L$).
++  - Aggregates element-wise `v_shear_max`/`v_shear_min`, `m_moment_max`/`m_moment_min`, and `reactions_max`/`reactions_min`.
++- **Envelope Visualization (`canvas.py`)**:
++  - Added `[Envelope - N Cases]` title badge, governing maximum support reactions, dual-curve filled SFD/BMD envelopes (`alpha=0.22`), and non-overlapping governing support/span annotations.
++- **Live Section Hover Readout (`main.py`, `canvas.py`)**:
++  - Displays governing `min / max` shear (`F`) and bending moment (`M`) ranges when hovering over Envelope diagrams.
++- **Calculation Report (`engine.py`)**:
++  - Added `SECTION 3: ENVELOPE ANALYSIS SUMMARY` with evaluated pattern cases, load factors, governing reactions, governing support negative moments, and governing span positive moments.
++- **UI Polish (`dialogs.py`)**: Escaped ampersands (`&&`) in `SettingsDialog` labels (`Load && Analysis Settings`, `Service Loads (Dead && Live)`).
++- Bumped `APP_VERSION` in `engine.py` to `1.3.0`.
++
+ ## [v1.2.0] - 2026-12-17
+ ### Modular Architecture Refactoring
+ - Split monolithic `main.py` into four focused modules while preserving `main.py` as the entry point and full `.xpt` backward compatibility:
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index ab565a9..f0ba76f 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.2.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+ 
+ ---
+ 
+@@ -30,7 +30,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
+    - `get_factored_loads()`: Applies $\gamma_D$ / $\gamma_L$ in `'service'` mode or passes through in `'factored'` mode.
+    - `compute_net_load_profile()`: Aggregates overlapping distributed loads into a net load profile.
+    - `extract_span_data()`: Maps global coordinates (including `c_left` offset) into span-local load arrays `W1`, `P1` and cantilever end actions `CL_m`, `CL_f`, `CR_m`, `CR_f`.
+-   - `solve_continuous_beam()`: Slope-Deflection solver assembling tridiagonal joint-equilibrium matrix (`D`, `E`, `F`), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, solving via Thomas algorithm, and integrating `v_full` and `m_full`.
++   - `solve_continuous_beam()`, `solve_envelope_beam()`: Slope-Deflection solver (single-case or Live Load Patterning Envelope across All Loaded, Dead Only, Odd/Even Spans, Adjacent Spans, and Cantilever cases), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, and integrating `v_full` and `m_full`.
+    - `generate_calculation_report()`: Generates step-by-step academic Slope-Deflection report text.
+ 2. **`canvas.py`**:
+    - `MplCanvas(FigureCanvas)`: Three stacked Matplotlib subplots (`axes_beam`, `axes_shear`, `axes_moment`).
+diff --git a/canvas.py b/canvas.py
+index b0ee47c..90fefec 100644
+--- a/canvas.py
++++ b/canvas.py
+@@ -30,7 +30,7 @@ class MplCanvas(FigureCanvas):
+         self.hover_callback = None
+         self.mpl_connect('motion_notify_event', self.on_mouse_move)
+ 
+-    def draw_custom_hatch(self, ax, x_data, y_data, color, spacing):
++    def draw_custom_hatch(self, ax, x_data, y_data, color, spacing, y_lower=None):
+         if len(x_data) < 2 or spacing <= 0:
+             return
+         x_min, x_max = min(x_data), max(x_data)
+@@ -40,11 +40,11 @@ class MplCanvas(FigureCanvas):
+         current_x = x_min
+         while current_x <= x_max:
+             y_val = np.interp(current_x, x_data, y_data)
+-            if abs(y_val) < 1e-6:
++            y_lo = np.interp(current_x, x_data, y_lower) if y_lower is not None else 0.0
++            if abs(y_val - y_lo) < 1e-6:
+                 current_x += spacing
+                 continue
+-            y_start, y_end = 0.0, y_val
+-            ax.vlines(current_x, min(y_start, y_end), max(y_start, y_end),
++            ax.vlines(current_x, min(y_lo, y_val), max(y_lo, y_val),
+                       color=color, linewidth=0.8, alpha=0.5)
+             current_x += spacing
+ 
+@@ -233,7 +233,13 @@ class MplCanvas(FigureCanvas):
+                                                             color=color, lw=1.5))
+ 
+         beam_name = os.path.splitext(os.path.basename(self.parent_window.current_file_path))[0] if self.parent_window and getattr(self.parent_window, 'current_file_path', None) else "B1"
+-        self.axes_beam.text(0.0, 1.08, f"Analysis of {beam_name}", transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
++        is_envelope = bool(analysis_results.get('is_envelope', False))
++        if is_envelope:
++            n_cases = len(analysis_results.get('envelope_cases', []))
++            title_str = f"Analysis of {beam_name} [Envelope - {n_cases} Cases]"
++        else:
++            title_str = f"Analysis of {beam_name}"
++        self.axes_beam.text(0.0, 1.08, title_str, transform=self.axes_beam.transAxes, ha='left', va='bottom', fontsize=14, fontweight='bold', color='#003366')
+         self.axes_beam.set_xlim(x_min_lim, x_max_lim)
+         self.axes_beam.set_ylim(_bot, _top)
+         self.axes_beam.axis('off')
+@@ -322,23 +328,47 @@ class MplCanvas(FigureCanvas):
+         bmd_hatch_spacing = self.display_settings.get('bmd_hatch_spacing', 0.15)
+ 
+         if len(x_shear_full) > 0:
+-            self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
+-            self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
+-            if sfd_hatch_enabled:
+-                self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
+-            self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
+-            for x_p in sorted_drop_x:
+-                if cat_map[round(x_p, 6)] == 'zero':
+-                    continue
+-                idx_left = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
+-                idx_right = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
+-                v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
+-                if abs(v_left) > 0.1:
+-                    self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left >= 0 else -11),
+-                                             ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+-                if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
+-                    self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
+-                                             ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
++            if is_envelope:
++                v_max_arr = np.array(analysis_results.get('v_shear_max', v_shear_full))
++                v_min_arr = np.array(analysis_results.get('v_shear_min', v_shear_full))
++                self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0)
++                self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0)
++                self.axes_shear.fill_between(x_shear_full, v_min_arr, v_max_arr, color=sfd_hex, alpha=0.22)
++                if sfd_hatch_enabled:
++                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_max_arr, sfd_hex, sfd_hatch_spacing, y_lower=v_min_arr)
++                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0)
++                for x_p in support_x:
++                    idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
++                    idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
++                    vmax_l, vmin_l = v_max_arr[idx_l], v_min_arr[idx_l]
++                    vmax_r, vmin_r = v_max_arr[idx_r], v_min_arr[idx_r]
++                    if abs(vmax_l) > 0.1 or abs(vmin_l) > 0.1:
++                        v_show_l = vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l
++                        self.axes_shear.annotate(f'{v_show_l:.1f}', (x_p, v_show_l), textcoords="offset points", xytext=(-4, 4 if v_show_l >= 0 else -11),
++                                                 ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
++                    if abs(vmax_r) > 0.1 or abs(vmin_r) > 0.1:
++                        v_show_r = vmax_r if abs(vmax_r) >= abs(vmin_r) else vmin_r
++                        if abs(v_show_r - (vmin_l if abs(vmin_l) > abs(vmax_l) else vmax_l)) > 0.5 or x_p == support_x[0]:
++                            self.axes_shear.annotate(f'{v_show_r:.1f}', (x_p, v_show_r), textcoords="offset points", xytext=(4, 4 if v_show_r >= 0 else -11),
++                                                     ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
++            else:
++                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
++                self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
++                if sfd_hatch_enabled:
++                    self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
++                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
++                for x_p in sorted_drop_x:
++                    if cat_map[round(x_p, 6)] == 'zero':
++                        continue
++                    idx_left = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
++                    idx_right = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
++                    v_left, v_right = v_shear_full[idx_left], v_shear_full[idx_right]
++                    if abs(v_left) > 0.1:
++                        self.axes_shear.annotate(f'{v_left:.1f}', (x_p, v_left), textcoords="offset points", xytext=(-4, 4 if v_left >= 0 else -11),
++                                                 ha='right', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
++                    if abs(v_right) > 0.1 and abs(v_right - v_left) > 0.5:
++                        self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
++                                                 ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+ 
+         self.axes_shear.axhline(0, color=sfd_hex, lw=1.3)
+         self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
+@@ -346,33 +376,66 @@ class MplCanvas(FigureCanvas):
+         self.axes_shear.tick_params(labelbottom=False, bottom=False)
+ 
+         if len(x_moment_full) > 0:
+-            plot_m = [-m for m in m_moment_full]
+-            self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
+-            self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
+-            if bmd_hatch_enabled:
+-                self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
+-            self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
+-
+-            for i, x_supp in enumerate(support_x):
+-                idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
+-                m_val = m_moment_full[idx]
+-                plot_y = plot_m[idx]
+-                offset_y = 5 if plot_y >= 0 else -12
+-                self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
+-                                          ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+-
+-            for s_i in range(len(spans)):
+-                s_st, s_en = support_x[s_i], support_x[s_i + 1]
+-                mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
+-                if np.any(mask):
+-                    x_span, m_span = x_moment_full[mask], m_moment_full[mask]
+-                    max_idx = np.argmax(m_span)
+-                    max_m, peak_x = m_span[max_idx], x_span[max_idx]
+-                    if max_m > 1e-2:
+-                        plot_y_peak = -max_m
+-                        self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
+-                                                  ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
+-                                                  bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
++            if is_envelope:
++                m_max_arr = np.array(analysis_results.get('m_moment_max', m_moment_full))
++                m_min_arr = np.array(analysis_results.get('m_moment_min', m_moment_full))
++                plot_m_max = -m_max_arr
++                plot_m_min = -m_min_arr
++                self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0)
++                self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0)
++                self.axes_moment.fill_between(x_moment_full, plot_m_max, plot_m_min, color=bmd_hex, alpha=0.22)
++                if bmd_hatch_enabled:
++                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m_min, bmd_hex, bmd_hatch_spacing, y_lower=plot_m_max)
++                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0)
++
++                for i, x_supp in enumerate(support_x):
++                    idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
++                    m_val = m_min_arr[idx]
++                    plot_y = plot_m_min[idx]
++                    offset_y = 5 if plot_y >= 0 else -12
++                    self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
++                                              ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
++
++                for s_i in range(len(spans)):
++                    s_st, s_en = support_x[s_i], support_x[s_i + 1]
++                    mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
++                    if np.any(mask):
++                        x_span, m_span = x_moment_full[mask], m_max_arr[mask]
++                        max_idx = np.argmax(m_span)
++                        max_m, peak_x = m_span[max_idx], x_span[max_idx]
++                        if max_m > 1e-2:
++                            plot_y_peak = -max_m
++                            self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
++                                                      ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
++                                                      bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
++            else:
++                plot_m = [-m for m in m_moment_full]
++                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
++                self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
++                if bmd_hatch_enabled:
++                    self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
++                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
++
++                for i, x_supp in enumerate(support_x):
++                    idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
++                    m_val = m_moment_full[idx]
++                    plot_y = plot_m[idx]
++                    offset_y = 5 if plot_y >= 0 else -12
++                    self.axes_moment.annotate(f'{m_val:.2f}', (x_supp, plot_y), textcoords="offset points", xytext=(0, offset_y),
++                                              ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex, bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
++
++                for s_i in range(len(spans)):
++                    s_st, s_en = support_x[s_i], support_x[s_i + 1]
++                    mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
++                    if np.any(mask):
++                        x_span, m_span = x_moment_full[mask], m_moment_full[mask]
++                        max_idx = np.argmax(m_span)
++                        max_m, peak_x = m_span[max_idx], x_span[max_idx]
++                        if max_m > 1e-2:
++                            plot_y_peak = -max_m
++                            self.axes_moment.annotate(f'{max_m:.2f}', (peak_x, plot_y_peak), textcoords="offset points", xytext=(0, -12),
++                                                      ha='center', fontsize=8.5, fontweight='bold', color=bmd_hex,
++                                                      bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+ 
+             y_min_cur, y_max_cur = self.axes_moment.get_ylim()
+             span_y = max(abs(y_max_cur - y_min_cur), 1.0)
+@@ -420,4 +483,11 @@ class MplCanvas(FigureCanvas):
+         m_moment_full = np.array(self.analysis_results.get('m_moment_full', []))
+         if len(x_shear_full) > 0:
+             idx = int(np.argmin(np.abs(x_shear_full - x_pos)))
+-            self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])
++            if self.analysis_results.get('is_envelope', False):
++                v_min = self.analysis_results.get('v_shear_min', v_shear_full)
++                v_max = self.analysis_results.get('v_shear_max', v_shear_full)
++                m_min = self.analysis_results.get('m_moment_min', m_moment_full)
++                m_max = self.analysis_results.get('m_moment_max', m_moment_full)
++                self.hover_callback(x_shear_full[idx], (v_min[idx], v_max[idx]), (m_min[idx], m_max[idx]))
++            else:
++                self.hover_callback(x_shear_full[idx], v_shear_full[idx], m_moment_full[idx])
+diff --git a/dialogs.py b/dialogs.py
+index e16d9d2..216c5d9 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -417,12 +417,12 @@ class SettingsDialog(QDialog):
+         dir_form.addRow(QLabel("Default Save Directory:"), dir_layout)
+         layout.addWidget(dir_group)
+ 
+-        load_group = QGroupBox("Load & Analysis Settings")
++        load_group = QGroupBox("Load && Analysis Settings")
+         load_group.setStyleSheet("QGroupBox { font-weight: bold; color: #003366; }")
+         load_v = QVBoxLayout(load_group)
+ 
+         mode_row = QHBoxLayout()
+-        self.rb_service = QRadioButton("Service Loads (Dead & Live)")
++        self.rb_service = QRadioButton("Service Loads (Dead && Live)")
+         self.rb_factored = QRadioButton("Factored Loads")
+         if load_settings.get('mode', 'factored') == 'service':
+             self.rb_service.setChecked(True)
+diff --git a/engine.py b/engine.py
+index 36ebb2f..805e98f 100644
+--- a/engine.py
++++ b/engine.py
+@@ -1,7 +1,7 @@
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.2.0"
++APP_VERSION = "1.3.0"
+ APP_TAG = "Beta"
+ 
+ # Earthy / muted structural-engineering palette (for distributed-load segments)
+@@ -136,12 +136,10 @@ def extract_span_data(spans, loads, cantilevers):
+     return NS, L, W1, P1, CL_moment, CL_force, CR_moment, CR_force
+ 
+ 
+-def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
+-    """Solve continuous beam using Slope-Deflection Method.
+-    Returns analysis_results dict."""
++def _solve_factored_beam(spans, factored_loads, cantilevers, end_supports=None):
++    """Core Slope-Deflection solver for a single factored load case."""
+     if end_supports is None:
+         end_supports = {'left': 'pinned', 'right': 'pinned'}
+-    factored_loads = get_factored_loads(loads, load_settings)
+     NS, L, W1, P1, CL_m, CL_f, CR_m, CR_f = extract_span_data(spans, factored_loads, cantilevers)
+     if NS < 1:
+         return {
+@@ -271,6 +269,7 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
+ 
+     return {
+         'solved': True,
++        'is_envelope': False,
+         'reactions': reactions_dict,
+         'x_shear_full': list(x_full),
+         'v_shear_full': list(v_full),
+@@ -281,6 +280,209 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
+     }
+ 
+ 
++def _build_beam_segments(spans, cantilevers):
++    """Return ordered (label, x_start, x_end) segments across the beam."""
++    c_left = float(cantilevers.get('left', 0.0))
++    c_right = float(cantilevers.get('right', 0.0))
++    segments = []
++    cur = 0.0
++    if c_left > 0:
++        segments.append(('LC', cur, cur + c_left))
++        cur += c_left
++    for i, l_val in enumerate(spans):
++        L_f = float(l_val)
++        segments.append((f'Span {i + 1}', cur, cur + L_f))
++        cur += L_f
++    if c_right > 0:
++        segments.append(('RC', cur, cur + c_right))
++    return segments
++
++
++def _generate_pattern_cases(spans, cantilevers):
++    """Generate deduplicated Live Load pattern cases as (case_name, active_segment_indices)."""
++    segments = _build_beam_segments(spans, cantilevers)
++    c_left = float(cantilevers.get('left', 0.0))
++    c_right = float(cantilevers.get('right', 0.0))
++    NS = len(spans)
++    span_seg_indices = [idx for idx, (lbl, _, _) in enumerate(segments) if lbl.startswith('Span ')]
++    lc_idx = 0 if c_left > 0 else None
++    rc_idx = (len(segments) - 1) if c_right > 0 else None
++
++    raw_cases = []
++    # 1. All Loaded
++    raw_cases.append(("All Spans & Cantilevers Loaded", set(range(len(segments)))))
++    # 2. Dead Only
++    raw_cases.append(("Dead Load Only (No Live Load)", set()))
++
++    # 3. Odd Spans + alternating cantilevers
++    odd_set = {span_seg_indices[i] for i in range(0, NS, 2)}
++    if rc_idx is not None and NS % 2 == 0:
++        odd_set.add(rc_idx)
++    raw_cases.append(("Odd Spans Loaded", odd_set))
++
++    # 4. Even Spans + alternating cantilevers
++    even_set = {span_seg_indices[i] for i in range(1, NS, 2)}
++    if lc_idx is not None:
++        even_set.add(lc_idx)
++    if rc_idx is not None and NS % 2 == 1:
++        even_set.add(rc_idx)
++    raw_cases.append(("Even Spans Loaded", even_set))
++
++    # 5. Adjacent Spans over each interior support k (1 .. NS-1)
++    for k in range(1, NS):
++        adj_set = {span_seg_indices[k - 1], span_seg_indices[k]}
++        for j in range(k - 3, -1, -2):
++            adj_set.add(span_seg_indices[j])
++        if lc_idx is not None and (k - 1) % 2 == 1:
++            adj_set.add(lc_idx)
++        for j in range(k + 2, NS, 2):
++            adj_set.add(span_seg_indices[j])
++        if rc_idx is not None and (NS - 1 - k) % 2 == 1:
++            adj_set.add(rc_idx)
++        raw_cases.append((f"Adjacent Spans {k} & {k + 1} (Support {k + 1})", adj_set))
++
++    # 6. Cantilever cases
++    if lc_idx is not None:
++        lc_set = {lc_idx} | {span_seg_indices[i] for i in range(1, NS, 2)}
++        if rc_idx is not None and NS % 2 == 1:
++            lc_set.add(rc_idx)
++        raw_cases.append(("Left Cantilever + Alternating Spans", lc_set))
++    if rc_idx is not None:
++        rc_set = {rc_idx} | {span_seg_indices[i] for i in range(NS - 2, -1, -2)}
++        if lc_idx is not None and NS % 2 == 1:
++            rc_set.add(lc_idx)
++        raw_cases.append(("Right Cantilever + Alternating Spans", rc_set))
++
++    seen = set()
++    unique_cases = []
++    for name, aset in raw_cases:
++        key = frozenset(aset)
++        if key not in seen:
++            seen.add(key)
++            unique_cases.append((name, aset, segments))
++    return unique_cases
++
++
++def _filter_loads_for_pattern(loads, active_set, segments, gamma_d, gamma_l):
++    """Apply 100% factored Dead loads everywhere and clip/filter factored Live loads
++    to active segment intervals."""
++    active_intervals = [(segments[idx][1], segments[idx][2]) for idx in sorted(active_set)]
++    case_loads = []
++    for load in loads:
++        cat = str(load.get('category', 'D')).upper()
++        if cat != 'L':
++            nl = dict(load)
++            nl['val'] = float(nl['val']) * gamma_d
++            case_loads.append(nl)
++        else:
++            val_f = float(load['val']) * gamma_l
++            if load['type'] == 'point':
++                px = float(load['x'])
++                if any(a - 1e-9 <= px <= b + 1e-9 for a, b in active_intervals):
++                    nl = dict(load)
++                    nl['val'] = val_f
++                    case_loads.append(nl)
++            elif load['type'] == 'dist':
++                x1, x2 = float(load['x1']), float(load['x2'])
++                for a, b in active_intervals:
++                    ov_st, ov_en = max(x1, a), min(x2, b)
++                    if ov_en - ov_st > 1e-9:
++                        case_loads.append({
++                            'type': 'dist', 'x1': ov_st, 'x2': ov_en,
++                            'val': val_f, 'category': 'L'
++                        })
++    return case_loads
++
++
++def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
++    """Solve continuous beam across all Live Load Patterning cases and aggregate
++    governing min/max SFD, BMD, and support reactions."""
++    if end_supports is None:
++        end_supports = {'left': 'pinned', 'right': 'pinned'}
++    if load_settings is None:
++        load_settings = {'mode': 'service', 'gamma_D': 1.4, 'gamma_L': 1.7, 'envelope_enabled': True}
++
++    has_live = any(str(l.get('category', 'D')).upper() == 'L' for l in loads)
++    if len(spans) < 1 or not has_live:
++        return _solve_factored_beam(spans, get_factored_loads(loads, load_settings), cantilevers, end_supports)
++
++    gamma_d = float(load_settings.get('gamma_D', 1.4))
++    gamma_l = float(load_settings.get('gamma_L', 1.7))
++    pattern_cases = _generate_pattern_cases(spans, cantilevers)
++
++    v_max = v_min = m_max = m_min = x_grid = None
++    reactions_max, reactions_min = {}, {}
++    mus_max, mus_min = None, None
++    case_names = []
++
++    for case_name, active_set, segments in pattern_cases:
++        case_loads = _filter_loads_for_pattern(loads, active_set, segments, gamma_d, gamma_l)
++        res = _solve_factored_beam(spans, case_loads, cantilevers, end_supports)
++        if not res.get('solved', False):
++            continue
++        case_names.append(case_name)
++        vx = np.array(res['v_shear_full'])
++        mx = np.array(res['m_moment_full'])
++        if x_grid is None:
++            x_grid = res['x_shear_full']
++            v_max, v_min = vx.copy(), vx.copy()
++            m_max, m_min = mx.copy(), mx.copy()
++            reactions_max = dict(res['reactions'])
++            reactions_min = dict(res['reactions'])
++            mus_max = list(res['Mus'])
++            mus_min = list(res['Mus'])
++        else:
++            v_max = np.maximum(v_max, vx)
++            v_min = np.minimum(v_min, vx)
++            m_max = np.maximum(m_max, mx)
++            m_min = np.minimum(m_min, mx)
++            for k, rv in res['reactions'].items():
++                reactions_max[k] = max(reactions_max[k], rv)
++                reactions_min[k] = min(reactions_min[k], rv)
++            for i in range(len(res['Mus'])):
++                mus_max[i] = max(mus_max[i], res['Mus'][i])
++                mus_min[i] = min(mus_min[i], res['Mus'][i])
++
++    if x_grid is None:
++        return {
++            'solved': False, 'is_envelope': False, 'reactions': {},
++            'x_shear_full': [], 'v_shear_full': [],
++            'x_moment_full': [], 'm_moment_full': [], 'Mus': []
++        }
++
++    return {
++        'solved': True,
++        'is_envelope': True,
++        'reactions': reactions_max,
++        'reactions_max': reactions_max,
++        'reactions_min': reactions_min,
++        'x_shear_full': list(x_grid),
++        'v_shear_full': list(v_max),
++        'v_shear_max': list(v_max),
++        'v_shear_min': list(v_min),
++        'x_moment_full': list(x_grid),
++        'm_moment_full': list(m_max),
++        'm_moment_max': list(m_max),
++        'm_moment_min': list(m_min),
++        'Mus': mus_min,
++        'Mus_max': mus_max,
++        'Mus_min': mus_min,
++        'envelope_cases': case_names,
++    }
++
++
++def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
++    """Solve continuous beam using Slope-Deflection Method (single-case or Envelope)."""
++    if end_supports is None:
++        end_supports = {'left': 'pinned', 'right': 'pinned'}
++    is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
++    env_on = bool(load_settings and load_settings.get('envelope_enabled', load_settings.get('enable_envelope', False)))
++    if is_service and env_on:
++        return solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
++    factored_loads = get_factored_loads(loads, load_settings)
++    return _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
++
++
+ def generate_calculation_report(spans, loads, cantilevers, end_supports, section_properties, analysis_results, load_settings=None):
+     """Generate the step-by-step academic Slope-Deflection calculation report."""
+     factored_loads = get_factored_loads(loads, load_settings)
+@@ -396,6 +598,37 @@ def generate_calculation_report(spans, loads, cantilevers, end_supports, section
+             max_idx = np.argmax(m_span)
+             lines.append(f"    - Span #{s_i+1} Max Positive Moment = {m_span[max_idx]:.2f} kN.m (at x = {x_span[max_idx] - s_st:.2f} m from support #{s_i+1})")
+ 
++    if analysis_results.get('is_envelope', False):
++        env_cases = analysis_results.get('envelope_cases', [])
++        r_max = analysis_results.get('reactions_max', {})
++        r_min = analysis_results.get('reactions_min', {})
++        m_min_arr = np.array(analysis_results.get('m_moment_min', []))
++        m_max_arr = np.array(analysis_results.get('m_moment_max', []))
++        gd = float(load_settings.get('gamma_D', 1.4)) if load_settings else 1.4
++        gl = float(load_settings.get('gamma_L', 1.7)) if load_settings else 1.7
++        lines.append("\n==========================================================================")
++        lines.append("SECTION 3: ENVELOPE ANALYSIS SUMMARY (LIVE LOAD PATTERNING)")
++        lines.append("==========================================================================")
++        lines.append(f"    - Load Factors: gamma_D = {gd:.2f}  |  gamma_L = {gl:.2f}")
++        lines.append(f"    - Total Pattern Cases Evaluated: {len(env_cases)}")
++        for idx_c, cname in enumerate(env_cases, 1):
++            lines.append(f"        {idx_c}. {cname}")
++        lines.append("\n3.1 Governing Support Reactions (R_min / R_max):")
++        for i in range(1, NS + 2):
++            lines.append(f"    - Support #{i}: R_min = {float(r_min.get(i, 0.0)):.2f} kN  |  R_max = {float(r_max.get(i, 0.0)):.2f} kN")
++        lines.append("\n3.2 Governing Support Negative Moments (M_neg_max):")
++        for i, sx in enumerate(support_x):
++            idx_s = int(np.argmin(np.abs(x_moment_full - sx)))
++            lines.append(f"    - Support #{i + 1} (x = {sx:.2f} m): M_neg_max = {m_min_arr[idx_s]:.2f} kN.m")
++        lines.append("\n3.3 Governing Span Positive Moments (M_pos_max):")
++        for s_i in range(NS):
++            s_st, s_en = support_x[s_i], support_x[s_i + 1]
++            mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
++            if np.any(mask):
++                x_span, m_span = x_moment_full[mask], m_max_arr[mask]
++                max_idx = int(np.argmax(m_span))
++                lines.append(f"    - Span #{s_i + 1}: M_pos_max = {m_span[max_idx]:.2f} kN.m (at x = {x_span[max_idx] - s_st:.2f} m from support #{s_i + 1})")
++
+     lines.append("\n==========================================================================")
+     lines.append("                       END OF CALCULATION REPORT                          ")
+     lines.append("==========================================================================")
+diff --git a/main.py b/main.py
+index ce089b1..04ccff5 100644
+--- a/main.py
++++ b/main.py
+@@ -189,6 +189,10 @@ class StructuralAppUI(QMainWindow):
+             self.lbl_val_x.setText("X: - m")
+             self.lbl_val_f.setText("F: - kN")
+             self.lbl_val_m.setText("M: - kNm")
++        elif isinstance(f, tuple) and isinstance(m, tuple):
++            self.lbl_val_x.setText(f"X: {x:.2f} m")
++            self.lbl_val_f.setText(f"F: {f[0]:.1f} / {f[1]:.1f} kN")
++            self.lbl_val_m.setText(f"M: {m[0]:.1f} / {m[1]:.1f} kNm")
+         else:
+             self.lbl_val_x.setText(f"X: {x:.2f} m")
+             self.lbl_val_f.setText(f"F: {f:.2f} kN")

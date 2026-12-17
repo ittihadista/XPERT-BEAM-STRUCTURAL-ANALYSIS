@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.2.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
 
 ---
 
@@ -30,7 +30,7 @@ XPERT BEAM STRUCTURAL ANALYSIS/
    - `get_factored_loads()`: Applies $\gamma_D$ / $\gamma_L$ in `'service'` mode or passes through in `'factored'` mode.
    - `compute_net_load_profile()`: Aggregates overlapping distributed loads into a net load profile.
    - `extract_span_data()`: Maps global coordinates (including `c_left` offset) into span-local load arrays `W1`, `P1` and cantilever end actions `CL_m`, `CL_f`, `CR_m`, `CR_f`.
-   - `solve_continuous_beam()`: Slope-Deflection solver assembling tridiagonal joint-equilibrium matrix (`D`, `E`, `F`), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, solving via Thomas algorithm, and integrating `v_full` and `m_full`.
+   - `solve_continuous_beam()`, `solve_envelope_beam()`: Slope-Deflection solver (single-case or Live Load Patterning Envelope across All Loaded, Dead Only, Odd/Even Spans, Adjacent Spans, and Cantilever cases), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, and integrating `v_full` and `m_full`.
    - `generate_calculation_report()`: Generates step-by-step academic Slope-Deflection report text.
 2. **`canvas.py`**:
    - `MplCanvas(FigureCanvas)`: Three stacked Matplotlib subplots (`axes_beam`, `axes_shear`, `axes_moment`).

@@ -1,7 +1,7 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 APP_TAG = "Beta"
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
@@ -136,12 +136,10 @@ def extract_span_data(spans, loads, cantilevers):
     return NS, L, W1, P1, CL_moment, CL_force, CR_moment, CR_force
 
 
-def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
-    """Solve continuous beam using Slope-Deflection Method.
-    Returns analysis_results dict."""
+def _solve_factored_beam(spans, factored_loads, cantilevers, end_supports=None):
+    """Core Slope-Deflection solver for a single factored load case."""
     if end_supports is None:
         end_supports = {'left': 'pinned', 'right': 'pinned'}
-    factored_loads = get_factored_loads(loads, load_settings)
     NS, L, W1, P1, CL_m, CL_f, CR_m, CR_f = extract_span_data(spans, factored_loads, cantilevers)
     if NS < 1:
         return {
@@ -271,6 +269,7 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
 
     return {
         'solved': True,
+        'is_envelope': False,
         'reactions': reactions_dict,
         'x_shear_full': list(x_full),
         'v_shear_full': list(v_full),
@@ -279,6 +278,209 @@ def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_set
         'Mus': Mus,
         'factored_loads': factored_loads,
     }
+
+
+def _build_beam_segments(spans, cantilevers):
+    """Return ordered (label, x_start, x_end) segments across the beam."""
+    c_left = float(cantilevers.get('left', 0.0))
+    c_right = float(cantilevers.get('right', 0.0))
+    segments = []
+    cur = 0.0
+    if c_left > 0:
+        segments.append(('LC', cur, cur + c_left))
+        cur += c_left
+    for i, l_val in enumerate(spans):
+        L_f = float(l_val)
+        segments.append((f'Span {i + 1}', cur, cur + L_f))
+        cur += L_f
+    if c_right > 0:
+        segments.append(('RC', cur, cur + c_right))
+    return segments
+
+
+def _generate_pattern_cases(spans, cantilevers):
+    """Generate deduplicated Live Load pattern cases as (case_name, active_segment_indices)."""
+    segments = _build_beam_segments(spans, cantilevers)
+    c_left = float(cantilevers.get('left', 0.0))
+    c_right = float(cantilevers.get('right', 0.0))
+    NS = len(spans)
+    span_seg_indices = [idx for idx, (lbl, _, _) in enumerate(segments) if lbl.startswith('Span ')]
+    lc_idx = 0 if c_left > 0 else None
+    rc_idx = (len(segments) - 1) if c_right > 0 else None
+
+    raw_cases = []
+    # 1. All Loaded
+    raw_cases.append(("All Spans & Cantilevers Loaded", set(range(len(segments)))))
+    # 2. Dead Only
+    raw_cases.append(("Dead Load Only (No Live Load)", set()))
+
+    # 3. Odd Spans + alternating cantilevers
+    odd_set = {span_seg_indices[i] for i in range(0, NS, 2)}
+    if rc_idx is not None and NS % 2 == 0:
+        odd_set.add(rc_idx)
+    raw_cases.append(("Odd Spans Loaded", odd_set))
+
+    # 4. Even Spans + alternating cantilevers
+    even_set = {span_seg_indices[i] for i in range(1, NS, 2)}
+    if lc_idx is not None:
+        even_set.add(lc_idx)
+    if rc_idx is not None and NS % 2 == 1:
+        even_set.add(rc_idx)
+    raw_cases.append(("Even Spans Loaded", even_set))
+
+    # 5. Adjacent Spans over each interior support k (1 .. NS-1)
+    for k in range(1, NS):
+        adj_set = {span_seg_indices[k - 1], span_seg_indices[k]}
+        for j in range(k - 3, -1, -2):
+            adj_set.add(span_seg_indices[j])
+        if lc_idx is not None and (k - 1) % 2 == 1:
+            adj_set.add(lc_idx)
+        for j in range(k + 2, NS, 2):
+            adj_set.add(span_seg_indices[j])
+        if rc_idx is not None and (NS - 1 - k) % 2 == 1:
+            adj_set.add(rc_idx)
+        raw_cases.append((f"Adjacent Spans {k} & {k + 1} (Support {k + 1})", adj_set))
+
+    # 6. Cantilever cases
+    if lc_idx is not None:
+        lc_set = {lc_idx} | {span_seg_indices[i] for i in range(1, NS, 2)}
+        if rc_idx is not None and NS % 2 == 1:
+            lc_set.add(rc_idx)
+        raw_cases.append(("Left Cantilever + Alternating Spans", lc_set))
+    if rc_idx is not None:
+        rc_set = {rc_idx} | {span_seg_indices[i] for i in range(NS - 2, -1, -2)}
+        if lc_idx is not None and NS % 2 == 1:
+            rc_set.add(lc_idx)
+        raw_cases.append(("Right Cantilever + Alternating Spans", rc_set))
+
+    seen = set()
+    unique_cases = []
+    for name, aset in raw_cases:
+        key = frozenset(aset)
+        if key not in seen:
+            seen.add(key)
+            unique_cases.append((name, aset, segments))
+    return unique_cases
+
+
+def _filter_loads_for_pattern(loads, active_set, segments, gamma_d, gamma_l):
+    """Apply 100% factored Dead loads everywhere and clip/filter factored Live loads
+    to active segment intervals."""
+    active_intervals = [(segments[idx][1], segments[idx][2]) for idx in sorted(active_set)]
+    case_loads = []
+    for load in loads:
+        cat = str(load.get('category', 'D')).upper()
+        if cat != 'L':
+            nl = dict(load)
+            nl['val'] = float(nl['val']) * gamma_d
+            case_loads.append(nl)
+        else:
+            val_f = float(load['val']) * gamma_l
+            if load['type'] == 'point':
+                px = float(load['x'])
+                if any(a - 1e-9 <= px <= b + 1e-9 for a, b in active_intervals):
+                    nl = dict(load)
+                    nl['val'] = val_f
+                    case_loads.append(nl)
+            elif load['type'] == 'dist':
+                x1, x2 = float(load['x1']), float(load['x2'])
+                for a, b in active_intervals:
+                    ov_st, ov_en = max(x1, a), min(x2, b)
+                    if ov_en - ov_st > 1e-9:
+                        case_loads.append({
+                            'type': 'dist', 'x1': ov_st, 'x2': ov_en,
+                            'val': val_f, 'category': 'L'
+                        })
+    return case_loads
+
+
+def solve_envelope_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
+    """Solve continuous beam across all Live Load Patterning cases and aggregate
+    governing min/max SFD, BMD, and support reactions."""
+    if end_supports is None:
+        end_supports = {'left': 'pinned', 'right': 'pinned'}
+    if load_settings is None:
+        load_settings = {'mode': 'service', 'gamma_D': 1.4, 'gamma_L': 1.7, 'envelope_enabled': True}
+
+    has_live = any(str(l.get('category', 'D')).upper() == 'L' for l in loads)
+    if len(spans) < 1 or not has_live:
+        return _solve_factored_beam(spans, get_factored_loads(loads, load_settings), cantilevers, end_supports)
+
+    gamma_d = float(load_settings.get('gamma_D', 1.4))
+    gamma_l = float(load_settings.get('gamma_L', 1.7))
+    pattern_cases = _generate_pattern_cases(spans, cantilevers)
+
+    v_max = v_min = m_max = m_min = x_grid = None
+    reactions_max, reactions_min = {}, {}
+    mus_max, mus_min = None, None
+    case_names = []
+
+    for case_name, active_set, segments in pattern_cases:
+        case_loads = _filter_loads_for_pattern(loads, active_set, segments, gamma_d, gamma_l)
+        res = _solve_factored_beam(spans, case_loads, cantilevers, end_supports)
+        if not res.get('solved', False):
+            continue
+        case_names.append(case_name)
+        vx = np.array(res['v_shear_full'])
+        mx = np.array(res['m_moment_full'])
+        if x_grid is None:
+            x_grid = res['x_shear_full']
+            v_max, v_min = vx.copy(), vx.copy()
+            m_max, m_min = mx.copy(), mx.copy()
+            reactions_max = dict(res['reactions'])
+            reactions_min = dict(res['reactions'])
+            mus_max = list(res['Mus'])
+            mus_min = list(res['Mus'])
+        else:
+            v_max = np.maximum(v_max, vx)
+            v_min = np.minimum(v_min, vx)
+            m_max = np.maximum(m_max, mx)
+            m_min = np.minimum(m_min, mx)
+            for k, rv in res['reactions'].items():
+                reactions_max[k] = max(reactions_max[k], rv)
+                reactions_min[k] = min(reactions_min[k], rv)
+            for i in range(len(res['Mus'])):
+                mus_max[i] = max(mus_max[i], res['Mus'][i])
+                mus_min[i] = min(mus_min[i], res['Mus'][i])
+
+    if x_grid is None:
+        return {
+            'solved': False, 'is_envelope': False, 'reactions': {},
+            'x_shear_full': [], 'v_shear_full': [],
+            'x_moment_full': [], 'm_moment_full': [], 'Mus': []
+        }
+
+    return {
+        'solved': True,
+        'is_envelope': True,
+        'reactions': reactions_max,
+        'reactions_max': reactions_max,
+        'reactions_min': reactions_min,
+        'x_shear_full': list(x_grid),
+        'v_shear_full': list(v_max),
+        'v_shear_max': list(v_max),
+        'v_shear_min': list(v_min),
+        'x_moment_full': list(x_grid),
+        'm_moment_full': list(m_max),
+        'm_moment_max': list(m_max),
+        'm_moment_min': list(m_min),
+        'Mus': mus_min,
+        'Mus_max': mus_max,
+        'Mus_min': mus_min,
+        'envelope_cases': case_names,
+    }
+
+
+def solve_continuous_beam(spans, loads, cantilevers, end_supports=None, load_settings=None):
+    """Solve continuous beam using Slope-Deflection Method (single-case or Envelope)."""
+    if end_supports is None:
+        end_supports = {'left': 'pinned', 'right': 'pinned'}
+    is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
+    env_on = bool(load_settings and load_settings.get('envelope_enabled', load_settings.get('enable_envelope', False)))
+    if is_service and env_on:
+        return solve_envelope_beam(spans, loads, cantilevers, end_supports, load_settings)
+    factored_loads = get_factored_loads(loads, load_settings)
+    return _solve_factored_beam(spans, factored_loads, cantilevers, end_supports)
 
 
 def generate_calculation_report(spans, loads, cantilevers, end_supports, section_properties, analysis_results, load_settings=None):
@@ -395,6 +597,37 @@ def generate_calculation_report(spans, loads, cantilevers, end_supports, section
             x_span, m_span = x_moment_full[mask], m_moment_full[mask]
             max_idx = np.argmax(m_span)
             lines.append(f"    - Span #{s_i+1} Max Positive Moment = {m_span[max_idx]:.2f} kN.m (at x = {x_span[max_idx] - s_st:.2f} m from support #{s_i+1})")
+
+    if analysis_results.get('is_envelope', False):
+        env_cases = analysis_results.get('envelope_cases', [])
+        r_max = analysis_results.get('reactions_max', {})
+        r_min = analysis_results.get('reactions_min', {})
+        m_min_arr = np.array(analysis_results.get('m_moment_min', []))
+        m_max_arr = np.array(analysis_results.get('m_moment_max', []))
+        gd = float(load_settings.get('gamma_D', 1.4)) if load_settings else 1.4
+        gl = float(load_settings.get('gamma_L', 1.7)) if load_settings else 1.7
+        lines.append("\n==========================================================================")
+        lines.append("SECTION 3: ENVELOPE ANALYSIS SUMMARY (LIVE LOAD PATTERNING)")
+        lines.append("==========================================================================")
+        lines.append(f"    - Load Factors: gamma_D = {gd:.2f}  |  gamma_L = {gl:.2f}")
+        lines.append(f"    - Total Pattern Cases Evaluated: {len(env_cases)}")
+        for idx_c, cname in enumerate(env_cases, 1):
+            lines.append(f"        {idx_c}. {cname}")
+        lines.append("\n3.1 Governing Support Reactions (R_min / R_max):")
+        for i in range(1, NS + 2):
+            lines.append(f"    - Support #{i}: R_min = {float(r_min.get(i, 0.0)):.2f} kN  |  R_max = {float(r_max.get(i, 0.0)):.2f} kN")
+        lines.append("\n3.2 Governing Support Negative Moments (M_neg_max):")
+        for i, sx in enumerate(support_x):
+            idx_s = int(np.argmin(np.abs(x_moment_full - sx)))
+            lines.append(f"    - Support #{i + 1} (x = {sx:.2f} m): M_neg_max = {m_min_arr[idx_s]:.2f} kN.m")
+        lines.append("\n3.3 Governing Span Positive Moments (M_pos_max):")
+        for s_i in range(NS):
+            s_st, s_en = support_x[s_i], support_x[s_i + 1]
+            mask = (x_moment_full >= s_st) & (x_moment_full <= s_en)
+            if np.any(mask):
+                x_span, m_span = x_moment_full[mask], m_max_arr[mask]
+                max_idx = int(np.argmax(m_span))
+                lines.append(f"    - Span #{s_i + 1}: M_pos_max = {m_span[max_idx]:.2f} kN.m (at x = {x_span[max_idx] - s_st:.2f} m from support #{s_i + 1})")
 
     lines.append("\n==========================================================================")
     lines.append("                       END OF CALCULATION REPORT                          ")

@@ -417,12 +417,12 @@ class SettingsDialog(QDialog):
         dir_form.addRow(QLabel("Default Save Directory:"), dir_layout)
         layout.addWidget(dir_group)
 
-        load_group = QGroupBox("Load & Analysis Settings")
+        load_group = QGroupBox("Load && Analysis Settings")
         load_group.setStyleSheet("QGroupBox { font-weight: bold; color: #003366; }")
         load_v = QVBoxLayout(load_group)
 
         mode_row = QHBoxLayout()
-        self.rb_service = QRadioButton("Service Loads (Dead & Live)")
+        self.rb_service = QRadioButton("Service Loads (Dead && Live)")
         self.rb_factored = QRadioButton("Factored Loads")
         if load_settings.get('mode', 'factored') == 'service':
             self.rb_service.setChecked(True)

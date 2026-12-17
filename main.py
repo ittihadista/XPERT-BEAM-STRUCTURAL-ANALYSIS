@@ -189,6 +189,10 @@ class StructuralAppUI(QMainWindow):
             self.lbl_val_x.setText("X: - m")
             self.lbl_val_f.setText("F: - kN")
             self.lbl_val_m.setText("M: - kNm")
+        elif isinstance(f, tuple) and isinstance(m, tuple):
+            self.lbl_val_x.setText(f"X: {x:.2f} m")
+            self.lbl_val_f.setText(f"F: {f[0]:.1f} / {f[1]:.1f} kN")
+            self.lbl_val_m.setText(f"M: {m[0]:.1f} / {m[1]:.1f} kNm")
         else:
             self.lbl_val_x.setText(f"X: {x:.2f} m")
             self.lbl_val_f.setText(f"F: {f:.2f} kN")
