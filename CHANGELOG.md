@@ -4,6 +4,23 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.2.0] - 2026-12-17
+### Modular Architecture Refactoring
+- Split monolithic `main.py` into four focused modules while preserving `main.py` as the entry point and full `.xpt` backward compatibility:
+  - `engine.py`: Pure structural analysis engine (`get_factored_loads`, `compute_net_load_profile`, `extract_span_data`, `solve_continuous_beam`, `generate_calculation_report`).
+  - `canvas.py`: `MplCanvas` and all Matplotlib rendering helpers.
+  - `dialogs.py`: `DisplaySettingsDialog`, `PropertiesDialog`, `AboutDialog`, `DetailedCalculationReportDialog`, `SettingsDialog`, `PrintOptionsDialog`, and SVG/icon helpers.
+  - `main.py`: `StructuralAppUI` main window, menus/toolbar, table, file I/O, and app entry point.
+
+### Pinned Support Polish & Remove Fixed Support Action
+- **Pinned Support Visual Polish (`canvas.py`)**: Shifted the pinned/roller triangle slightly downward (`tri_top=-0.04`) so its apex meets the bottom edge of the beam cleanly, and softened the fill color to `#5b9bd5`.
+- **Remove Fixed Support (`main.py`, `dialogs.py`)**: Added **Remove Fixed Support** to the `Edit` menu and toolbar (next to **Add Fixed Support**) with a red `X` badge SVG icon, smart side selection, and synchronized enable/disable states.
+
+### Service Loads vs. Factored Loads
+- **Preferences (`SettingsDialog`)**: Added **Load & Analysis Settings** with **Service Loads (Dead & Live)** vs. **Factored Loads** radio buttons, editable $\gamma_D$ (`1.4`) and $\gamma_L$ (`1.7`) factors, and an **Enable Envelope Analysis (Live Load Patterning)** checkbox (auto-disabled/unchecked in Factored mode).
+- **Load Category & Factoring (`main.py`, `engine.py`)**: Added `D`/`L` category selection in Point/Distributed Load dialogs and table editing when in Service mode, automatic factoring in `solve_continuous_beam()`, and `.xpt` persistence.
+- Bumped `APP_VERSION` in `engine.py` to `1.2.0`.
+
 ## [v1.1.0] - 2026-12-17
 ### Visual, Theme & Responsive UI Fixes
 - **Strictly Vertical Point Load Arrows**: Decoupled point load arrow shafts (`xytext=(x, y_top)` with empty text) from edge-aware `ax.text(...)` labels, and added `2.5%` horizontal `xlim` padding so loads/supports at `x=0` and `x=total_length` are never clipped.

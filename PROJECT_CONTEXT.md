@@ -1,7 +1,7 @@
 # Project Context — Xpert Beam Structural Analysis
 
 ## 1. Project Purpose
-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.1.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, point loads, and distributed loads, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.2.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
 
 ---
 
@@ -10,7 +10,10 @@
 ### Repository Layout
 ```text
 XPERT BEAM STRUCTURAL ANALYSIS/
-├── main.py                # Monolithic application (UI, Slope-Deflection solver, Matplotlib canvas, dialogs, printing)
+├── main.py                # Main window (StructuralAppUI), menus/toolbar, table, file I/O, app entry point
+├── engine.py              # Pure structural analysis engine (factoring, Slope-Deflection solver, report generator)
+├── canvas.py              # MplCanvas and Matplotlib beam/SFD/BMD rendering helpers
+├── dialogs.py             # PyQt6 dialogs (Settings/Preferences, Properties, Display, Report, Print, About) & SVG icons
 ├── setup.iss              # Inno Setup installer script
 ├── XpertBeam.spec         # PyInstaller build specification
 ├── XBAnalysis.spec        # PyInstaller build specification (alt)
@@ -21,31 +24,25 @@ XPERT BEAM STRUCTURAL ANALYSIS/
 └── diffs/                 # Sequential commit diff archive (vX.Y.Z.diff)
 ```
 
-### `main.py` Component Breakdown
-1. **Icons & Utilities (`L32–141`)**:
-   - `get_professional_icon()`, `create_structural_icon()`: Inline SVG-to-QIcon helpers.
-   - `compute_net_load_profile()`: Aggregates overlapping distributed loads into a net load profile for beam diagram rendering.
-   - `center_on_primary_screen()`: Dialog centering helper.
-2. **Dialogs (`L142–529`)**:
-   - `DisplaySettingsDialog`: SFD/BMD colors and hatch settings.
-   - `PropertiesDialog`: Section/material inputs (`B`, `H`, `fc`, `fy`, `E`, `I`, `A`).
-   - `AboutDialog`: Application metadata and version display.
-   - `DetailedCalculationReportDialog`: Text report viewer with copy/save actions.
-   - `SettingsDialog`: Persistent default save directory (`QSettings("KeshlafSoft", "XBAnalysis")`).
-   - `PrintOptionsDialog`: B&W vs. Color and Landscape/Portrait print preferences.
-3. **Visualization Canvas (`MplCanvas`, `L530–873`)**:
-   - Three stacked Matplotlib subplots: Beam Schematic (`axes_beam`), Shear Force Diagram (`axes_shear`), and Bending Moment Diagram (`axes_moment`).
-   - `draw_results()`: Renders supports, cantilevers, loads, reaction arrows, drop lines, zero-shear/max-moment markers, SFD, BMD, and custom hatching (`draw_custom_hatch()`).
-   - `on_mouse_move()`: Live cursor tracking for `(x, V, M)` readout.
-4. **Main Window & Solver (`StructuralAppUI`, `L874–1743`)**:
-   - Editable data table (`self.table`) synced with `self.spans`, `self.loads`, `self.cantilevers`, and `self.end_supports` (`'pinned'` or `'fixed'`, mutually exclusive with cantilevers on the same end).
+### Module Breakdown
+1. **`engine.py`**:
+   - `APP_NAME`, `APP_VERSION`, `APP_TAG`, `LOAD_PALETTE`.
+   - `get_factored_loads()`: Applies $\gamma_D$ / $\gamma_L$ in `'service'` mode or passes through in `'factored'` mode.
+   - `compute_net_load_profile()`: Aggregates overlapping distributed loads into a net load profile.
    - `extract_span_data()`: Maps global coordinates (including `c_left` offset) into span-local load arrays `W1`, `P1` and cantilever end actions `CL_m`, `CL_f`, `CR_m`, `CR_f`.
-   - `run_vba_analysis_engine()`: Slope-Deflection solver:
-     - Computes relative stiffnesses `K2[i] = II2[i] / L[i]` (currently uniform `II2[i] = 1.0`).
-     - Computes Fixed-End Moments (`FL[i]`, `FR[i]`) for distributed and point loads.
-     - Assembles tridiagonal joint-equilibrium matrix (`D`, `E`, `F`), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, and solves for joint rotations `R_rot` via Thomas algorithm.
-     - Evaluates member end moments (`ML`, `MR`), support moments (`Mus`), and support reactions (`RA`).
-     - Samples `v_full` and `m_full` across `x_full` (500 to 25,000 points) by integrating fixed-end moments (if `left_fixed`), reactions, and applied loads from left to right.
+   - `solve_continuous_beam()`: Slope-Deflection solver assembling tridiagonal joint-equilibrium matrix (`D`, `E`, `F`), enforcing $\theta_1 = 0$ / $\theta_{NS+1} = 0$ for fixed ends, solving via Thomas algorithm, and integrating `v_full` and `m_full`.
+   - `generate_calculation_report()`: Generates step-by-step academic Slope-Deflection report text.
+2. **`canvas.py`**:
+   - `MplCanvas(FigureCanvas)`: Three stacked Matplotlib subplots (`axes_beam`, `axes_shear`, `axes_moment`).
+   - `draw_results()`: Aspect-ratio-independent pinned/roller (`#5b9bd5`) and fixed-wall symbols, strictly vertical point load arrows, clean olive-green distributed loads, SFD/BMD curves, and drop lines.
+   - `on_mouse_move()`: Live cursor tracking for `(x, V, M)` readout.
+3. **`dialogs.py`**:
+   - `get_professional_icon()`, `create_structural_icon()`, `center_on_primary_screen()`.
+   - `DisplaySettingsDialog`, `PropertiesDialog`, `AboutDialog`, `DetailedCalculationReportDialog`, `PrintOptionsDialog`.
+   - `SettingsDialog`: Default save directory + Load & Analysis Settings (`Service` vs `Factored`, $\gamma_D$, $\gamma_L$, and Envelope Analysis toggle).
+4. **`main.py`**:
+   - `StructuralAppUI(QMainWindow)`: Editable data table (`self.table`) synced with `self.spans`, `self.loads`, `self.cantilevers`, `self.end_supports`, and `self.load_settings`.
+   - Mutual Cantilever ↔ Fixed Support replacement prompts, Add/Remove Fixed Support toolbar synchronization, undo history, `.xpt` persistence, and Print/PDF export.
 
 ---
 
