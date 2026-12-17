@@ -1,7 +1,7 @@
 import numpy as np
 
 APP_NAME = "Xpert Beam Analysis"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 APP_TAG = "Beta"
 
 # Earthy / muted structural-engineering palette (for distributed-load segments)
@@ -16,6 +16,39 @@ LOAD_PALETTE = [
     "#a0785a",  # 7 light tan / sand
     "#4f5b4a",  # 8 grey-green
 ]
+
+
+def assign_point_load_numbers(loads):
+    """Assign 1-based display numbers to point loads, sharing the same number
+    for paired Dead/Live loads (matching pair_id or co-located D/L at same x)."""
+    numbers = {}
+    pair_map = {}
+    loc_cat_map = {}
+    next_num = 1
+    for idx, l in enumerate(loads):
+        if l.get('type') != 'point':
+            continue
+        pid = l.get('pair_id')
+        if pid is not None:
+            key = str(pid)
+            if key not in pair_map:
+                pair_map[key] = next_num
+                next_num += 1
+            numbers[idx] = pair_map[key]
+        else:
+            cat = str(l.get('category', '')).upper()
+            rx = round(float(l['x']), 4)
+            if cat in ('D', 'L') and rx in loc_cat_map and cat not in loc_cat_map[rx][1]:
+                num = loc_cat_map[rx][0]
+                loc_cat_map[rx][1].add(cat)
+                numbers[idx] = num
+            else:
+                num = next_num
+                next_num += 1
+                numbers[idx] = num
+                if cat in ('D', 'L'):
+                    loc_cat_map[rx] = (num, {cat})
+    return numbers
 
 
 def get_factored_loads(loads, load_settings=None):

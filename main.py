@@ -5,6 +5,7 @@ import copy
 import re
 import traceback
 import io
+import uuid
 import numpy as np
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -24,6 +25,7 @@ matplotlib.use('QtAgg')
 
 from engine import (
     APP_NAME, APP_TAG, LOAD_PALETTE,
+    assign_point_load_numbers,
     solve_continuous_beam, generate_calculation_report
 )
 from canvas import MplCanvas
@@ -145,10 +147,10 @@ class StructuralAppUI(QMainWindow):
         self.lbl_val_m = QLabel("M: - kNm")
         for lbl in [self.lbl_val_x, self.lbl_val_f, self.lbl_val_m]:
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 7px; font-weight: bold; font-size: 11pt; color: #002244;")
+            lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;")
             box_layout.addWidget(lbl)
         left_layout.addWidget(group_box)
-        tip_lbl = QLabel("Tip: Click any support on the diagram to inspect Dead/Live/Factored reactions; double-click cells to edit.")
+        tip_lbl = QLabel("Tip: Click any support for reactions; double-click table to edit.")
         tip_lbl.setWordWrap(True)
         left_layout.addWidget(tip_lbl)
 
@@ -193,15 +195,24 @@ class StructuralAppUI(QMainWindow):
             self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - New Project")
 
     def update_live_readout(self, x, f, m):
+        std_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;"
+        env_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 4px; font-weight: bold; font-size: 9pt; color: #002244;"
         if x is None:
+            for lbl in (self.lbl_val_x, self.lbl_val_f, self.lbl_val_m):
+                lbl.setStyleSheet(std_style)
             self.lbl_val_x.setText("X: - m")
             self.lbl_val_f.setText("F: - kN")
             self.lbl_val_m.setText("M: - kNm")
         elif isinstance(f, tuple) and isinstance(m, tuple):
+            self.lbl_val_x.setStyleSheet(std_style)
+            self.lbl_val_f.setStyleSheet(env_style)
+            self.lbl_val_m.setStyleSheet(env_style)
             self.lbl_val_x.setText(f"X: {x:.2f} m")
-            self.lbl_val_f.setText(f"F: {f[0]:.1f} / {f[1]:.1f} kN")
-            self.lbl_val_m.setText(f"M: {m[0]:.1f} / {m[1]:.1f} kNm")
+            self.lbl_val_f.setText(f"F (kN)\n{f[0]:.1f} / {f[1]:.1f}")
+            self.lbl_val_m.setText(f"M (kNm)\n{m[0]:.1f} / {m[1]:.1f}")
         else:
+            for lbl in (self.lbl_val_x, self.lbl_val_f, self.lbl_val_m):
+                lbl.setStyleSheet(std_style)
             self.lbl_val_x.setText(f"X: {x:.2f} m")
             self.lbl_val_f.setText(f"F: {f:.2f} kN")
             self.lbl_val_m.setText(f"M: {m:.2f} kNm")
@@ -560,6 +571,11 @@ class StructuralAppUI(QMainWindow):
                 if load_ref['type'] == 'point':
                     if col == 1:
                         load_ref['x'] = mag
+                        pid = load_ref.get('pair_id')
+                        if pid is not None:
+                            for other in self.loads:
+                                if other is not load_ref and other.get('type') == 'point' and other.get('pair_id') == pid:
+                                    other['x'] = mag
                     elif col == 2:
                         load_ref['val'] = raw
                 elif load_ref['type'] == 'dist':
@@ -875,10 +891,19 @@ class StructuralAppUI(QMainWindow):
             x = abs(vals['x'])
             self.save_history()
             if is_service:
-                if abs(vals['p_d']) > 1e-9:
-                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'})
-                if abs(vals['p_l']) > 1e-9:
-                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'})
+                has_d = abs(vals['p_d']) > 1e-9
+                has_l = abs(vals['p_l']) > 1e-9
+                pid = str(uuid.uuid4())[:8] if (has_d and has_l) else None
+                if has_d:
+                    item_d = {'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'}
+                    if pid is not None:
+                        item_d['pair_id'] = pid
+                    self.loads.append(item_d)
+                if has_l:
+                    item_l = {'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'}
+                    if pid is not None:
+                        item_l['pair_id'] = pid
+                    self.loads.append(item_l)
             else:
                 self.loads.append({'type': 'point', 'x': x, 'val': vals['p_u']})
             self.run_vba_analysis_engine()
@@ -980,13 +1005,13 @@ class StructuralAppUI(QMainWindow):
         elif self.end_supports.get('right', 'pinned') == 'fixed':
             add_row('right_fixed', "Right Fixed Support", f"x = {total_beam_length:.2f} m", "Fixed (θ=0)", editable_cols=())
 
-        _pt_counter = 0
+        _pt_numbers = assign_point_load_numbers(self.loads)
         load_edit_cols = (0, 1, 2) if is_service else (1, 2)
         for i, load in enumerate(self.loads):
             cat_suffix = f" [{load.get('category', 'D')}]" if is_service else ""
             if load['type'] == 'point':
-                _pt_counter += 1
-                r = add_row('load', f"P{_pt_counter}{cat_suffix}", f"X = {load['x']} m", f"{load['val']} kN", i, editable_cols=load_edit_cols)
+                _pt_n = _pt_numbers.get(i, i + 1)
+                r = add_row('load', f"P{_pt_n}{cat_suffix}", f"X = {load['x']} m", f"{load['val']} kN", i, editable_cols=load_edit_cols)
                 self.table.item(r, 1).setToolTip("Edit position (m)")
                 if is_service:
                     self.table.item(r, 0).setToolTip("Edit category: D (Dead) or L (Live)")
@@ -1033,6 +1058,7 @@ if __name__ == "__main__":
     light_palette.setColor(QPalette.ColorRole.Highlight, QColor("#003366"))
     light_palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
     app.setPalette(light_palette)
+    app.setStyleSheet("QToolTip { color: #1a1a1a; background-color: #ffffff; border: 1px solid #cccccc; }")
     app.setFont(QFont("Segoe UI", 10))
     window = StructuralAppUI()
     window.show()

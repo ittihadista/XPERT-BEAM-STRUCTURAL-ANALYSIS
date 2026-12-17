@@ -677,7 +677,7 @@ class SupportReactionDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"Support R{support_idx} Reaction Breakdown")
         is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
-        self.setFixedSize(460, 290 if is_service else 190)
+        self.setMinimumWidth(540)
 
         layout = QVBoxLayout(self)
         hdr = QLabel(f"Support R{support_idx} (x = {support_x:.2f} m)  —  {support_type}")
@@ -741,4 +741,5 @@ class SupportReactionDialog(QDialog):
         btn_row.addWidget(btn_close)
         btn_row.addStretch()
         layout.addLayout(btn_row)
+        self.adjustSize()
         center_on_primary_screen(self)

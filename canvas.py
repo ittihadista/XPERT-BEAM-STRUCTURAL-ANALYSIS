@@ -6,7 +6,7 @@ import matplotlib.lines as mlines
 from matplotlib.patches import Polygon
 from matplotlib.transforms import blended_transform_factory
 
-from engine import compute_net_load_profile
+from engine import compute_net_load_profile, assign_point_load_numbers
 
 
 class MplCanvas(FigureCanvas):
@@ -153,11 +153,11 @@ class MplCanvas(FigureCanvas):
         dist_load_hex = "#6b8e23"
 
         # ---- point loads: strictly vertical shaft + two-level non-overlapping labels ----
-        _pt_n = 0
+        _pt_numbers = assign_point_load_numbers(loads)
         _edge_margin = max(0.08 * total_length, 0.25)
-        for load in loads:
+        for idx_l, load in enumerate(loads):
             if load['type'] == 'point':
-                _pt_n += 1
+                _pt_n = _pt_numbers.get(idx_l, idx_l + 1)
                 x, val = float(load['x']), float(load['val'])
                 cat = str(load.get('category', 'D')).upper()
                 is_live_lvl = (is_service and cat == 'L')

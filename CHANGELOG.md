@@ -4,6 +4,18 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.4.1] - 2026-12-17
+### Paired D/L Point Loads, UI Clipping Polish & Low-Res Verification
+- **Paired Point Loads (`engine.py`, `canvas.py`, `main.py`)**:
+  - Assigned a shared `pair_id` when `PointLoadDialog` adds both Dead (`P_D`) and Live (`P_L`) loads at the same `X`.
+  - Added `assign_point_load_numbers()` in `engine.py` so paired `D` and `L` loads (or co-located `D`/`L` loads in older `.xpt` files) share the same index number (`P1 [D]` and `P1 [L]`) in both the Project Data Table and Matplotlib diagram.
+  - Editing `X` of either paired load in the table automatically synchronizes `x` on its paired counterpart.
+- **UI Clipping Fixes (`dialogs.py`, `main.py`)**:
+  - Updated `SupportReactionDialog` to `setMinimumWidth(540)` + `adjustSize()` so factor labels and Envelope `Min / Max` values never clip.
+  - Formatted Envelope `Live Section Readout` (`lbl_val_f`, `lbl_val_m`) onto 2 compact `9pt` lines (`F (kN)\nmin / max`, `M (kNm)\nmin / max`).
+  - Shortened the bottom tip label with `setWordWrap(True)` and added light `QToolTip` styling.
+- Bumped `APP_VERSION` in `engine.py` to `1.4.1`.
+
 ## [v1.4.0] - 2026-12-17
 ### Unified Point Load Dialog, Multi-Level Labels & Clickable Support Breakdown
 - **Unified Point Load Dialog (`dialogs.py`, `main.py`)**: Replaced the two-step `QInputDialog` flow with `PointLoadDialog`, allowing simultaneous entry of `Dead Load P_D` and `Live Load P_L` at a single `X` position in Service mode (committed in a single Undo step), or `Factored Load P_u` in Factored mode.

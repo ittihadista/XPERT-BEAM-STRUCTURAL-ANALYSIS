@@ -1,0 +1,263 @@
+﻿commit 529c0fbd9823961df1d21a3c6eb660e5e9be17ca
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 16:02:02 2026 +0200
+
+    v1.4.1: Link paired D/L point loads (P1 [D]/P1 [L]), fix UI text clipping, and verify light theme & low-res scaling
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 2ab0170..b5db833 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,18 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.4.1] - 2026-12-17
++### Paired D/L Point Loads, UI Clipping Polish & Low-Res Verification
++- **Paired Point Loads (`engine.py`, `canvas.py`, `main.py`)**:
++  - Assigned a shared `pair_id` when `PointLoadDialog` adds both Dead (`P_D`) and Live (`P_L`) loads at the same `X`.
++  - Added `assign_point_load_numbers()` in `engine.py` so paired `D` and `L` loads (or co-located `D`/`L` loads in older `.xpt` files) share the same index number (`P1 [D]` and `P1 [L]`) in both the Project Data Table and Matplotlib diagram.
++  - Editing `X` of either paired load in the table automatically synchronizes `x` on its paired counterpart.
++- **UI Clipping Fixes (`dialogs.py`, `main.py`)**:
++  - Updated `SupportReactionDialog` to `setMinimumWidth(540)` + `adjustSize()` so factor labels and Envelope `Min / Max` values never clip.
++  - Formatted Envelope `Live Section Readout` (`lbl_val_f`, `lbl_val_m`) onto 2 compact `9pt` lines (`F (kN)\nmin / max`, `M (kNm)\nmin / max`).
++  - Shortened the bottom tip label with `setWordWrap(True)` and added light `QToolTip` styling.
++- Bumped `APP_VERSION` in `engine.py` to `1.4.1`.
++
+ ## [v1.4.0] - 2026-12-17
+ ### Unified Point Load Dialog, Multi-Level Labels & Clickable Support Breakdown
+ - **Unified Point Load Dialog (`dialogs.py`, `main.py`)**: Replaced the two-step `QInputDialog` flow with `PointLoadDialog`, allowing simultaneous entry of `Dead Load P_D` and `Live Load P_L` at a single `X` position in Service mode (committed in a single Undo step), or `Factored Load P_u` in Factored mode.
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index cdc9e01..908e633 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.4.0"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.4.1"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, clickable support reaction breakdowns, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+ 
+ ---
+ 
+diff --git a/canvas.py b/canvas.py
+index 5bed103..a42434c 100644
+--- a/canvas.py
++++ b/canvas.py
+@@ -6,7 +6,7 @@ import matplotlib.lines as mlines
+ from matplotlib.patches import Polygon
+ from matplotlib.transforms import blended_transform_factory
+ 
+-from engine import compute_net_load_profile
++from engine import compute_net_load_profile, assign_point_load_numbers
+ 
+ 
+ class MplCanvas(FigureCanvas):
+@@ -153,11 +153,11 @@ class MplCanvas(FigureCanvas):
+         dist_load_hex = "#6b8e23"
+ 
+         # ---- point loads: strictly vertical shaft + two-level non-overlapping labels ----
+-        _pt_n = 0
++        _pt_numbers = assign_point_load_numbers(loads)
+         _edge_margin = max(0.08 * total_length, 0.25)
+-        for load in loads:
++        for idx_l, load in enumerate(loads):
+             if load['type'] == 'point':
+-                _pt_n += 1
++                _pt_n = _pt_numbers.get(idx_l, idx_l + 1)
+                 x, val = float(load['x']), float(load['val'])
+                 cat = str(load.get('category', 'D')).upper()
+                 is_live_lvl = (is_service and cat == 'L')
+diff --git a/dialogs.py b/dialogs.py
+index 2a678bf..efae818 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -677,7 +677,7 @@ class SupportReactionDialog(QDialog):
+         super().__init__(parent)
+         self.setWindowTitle(f"Support R{support_idx} Reaction Breakdown")
+         is_service = bool(load_settings and load_settings.get('mode', 'factored') == 'service')
+-        self.setFixedSize(460, 290 if is_service else 190)
++        self.setMinimumWidth(540)
+ 
+         layout = QVBoxLayout(self)
+         hdr = QLabel(f"Support R{support_idx} (x = {support_x:.2f} m)  —  {support_type}")
+@@ -741,4 +741,5 @@ class SupportReactionDialog(QDialog):
+         btn_row.addWidget(btn_close)
+         btn_row.addStretch()
+         layout.addLayout(btn_row)
++        self.adjustSize()
+         center_on_primary_screen(self)
+diff --git a/engine.py b/engine.py
+index 95ad6e8..d7bc482 100644
+--- a/engine.py
++++ b/engine.py
+@@ -1,7 +1,7 @@
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.4.0"
++APP_VERSION = "1.4.1"
+ APP_TAG = "Beta"
+ 
+ # Earthy / muted structural-engineering palette (for distributed-load segments)
+@@ -18,6 +18,39 @@ LOAD_PALETTE = [
+ ]
+ 
+ 
++def assign_point_load_numbers(loads):
++    """Assign 1-based display numbers to point loads, sharing the same number
++    for paired Dead/Live loads (matching pair_id or co-located D/L at same x)."""
++    numbers = {}
++    pair_map = {}
++    loc_cat_map = {}
++    next_num = 1
++    for idx, l in enumerate(loads):
++        if l.get('type') != 'point':
++            continue
++        pid = l.get('pair_id')
++        if pid is not None:
++            key = str(pid)
++            if key not in pair_map:
++                pair_map[key] = next_num
++                next_num += 1
++            numbers[idx] = pair_map[key]
++        else:
++            cat = str(l.get('category', '')).upper()
++            rx = round(float(l['x']), 4)
++            if cat in ('D', 'L') and rx in loc_cat_map and cat not in loc_cat_map[rx][1]:
++                num = loc_cat_map[rx][0]
++                loc_cat_map[rx][1].add(cat)
++                numbers[idx] = num
++            else:
++                num = next_num
++                next_num += 1
++                numbers[idx] = num
++                if cat in ('D', 'L'):
++                    loc_cat_map[rx] = (num, {cat})
++    return numbers
++
++
+ def get_factored_loads(loads, load_settings=None):
+     """Return a copy of loads with values scaled by load factors when in
+     'service' mode (gamma_D for 'D', gamma_L for 'L'). In 'factored' mode,
+diff --git a/main.py b/main.py
+index dbdbac7..d17924c 100644
+--- a/main.py
++++ b/main.py
+@@ -5,6 +5,7 @@ import copy
+ import re
+ import traceback
+ import io
++import uuid
+ import numpy as np
+ from PyQt6.QtWidgets import (
+     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+@@ -24,6 +25,7 @@ matplotlib.use('QtAgg')
+ 
+ from engine import (
+     APP_NAME, APP_TAG, LOAD_PALETTE,
++    assign_point_load_numbers,
+     solve_continuous_beam, generate_calculation_report
+ )
+ from canvas import MplCanvas
+@@ -145,10 +147,10 @@ class StructuralAppUI(QMainWindow):
+         self.lbl_val_m = QLabel("M: - kNm")
+         for lbl in [self.lbl_val_x, self.lbl_val_f, self.lbl_val_m]:
+             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+-            lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 7px; font-weight: bold; font-size: 11pt; color: #002244;")
++            lbl.setStyleSheet("background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;")
+             box_layout.addWidget(lbl)
+         left_layout.addWidget(group_box)
+-        tip_lbl = QLabel("Tip: Click any support on the diagram to inspect Dead/Live/Factored reactions; double-click cells to edit.")
++        tip_lbl = QLabel("Tip: Click any support for reactions; double-click table to edit.")
+         tip_lbl.setWordWrap(True)
+         left_layout.addWidget(tip_lbl)
+ 
+@@ -193,15 +195,24 @@ class StructuralAppUI(QMainWindow):
+             self.setWindowTitle(f"{APP_NAME} ({APP_TAG}) - New Project")
+ 
+     def update_live_readout(self, x, f, m):
++        std_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 10pt; color: #002244;"
++        env_style = "background-color: #f8f9fa; border: 1px solid #cccccc; border-radius: 4px; padding: 4px; font-weight: bold; font-size: 9pt; color: #002244;"
+         if x is None:
++            for lbl in (self.lbl_val_x, self.lbl_val_f, self.lbl_val_m):
++                lbl.setStyleSheet(std_style)
+             self.lbl_val_x.setText("X: - m")
+             self.lbl_val_f.setText("F: - kN")
+             self.lbl_val_m.setText("M: - kNm")
+         elif isinstance(f, tuple) and isinstance(m, tuple):
++            self.lbl_val_x.setStyleSheet(std_style)
++            self.lbl_val_f.setStyleSheet(env_style)
++            self.lbl_val_m.setStyleSheet(env_style)
+             self.lbl_val_x.setText(f"X: {x:.2f} m")
+-            self.lbl_val_f.setText(f"F: {f[0]:.1f} / {f[1]:.1f} kN")
+-            self.lbl_val_m.setText(f"M: {m[0]:.1f} / {m[1]:.1f} kNm")
++            self.lbl_val_f.setText(f"F (kN)\n{f[0]:.1f} / {f[1]:.1f}")
++            self.lbl_val_m.setText(f"M (kNm)\n{m[0]:.1f} / {m[1]:.1f}")
+         else:
++            for lbl in (self.lbl_val_x, self.lbl_val_f, self.lbl_val_m):
++                lbl.setStyleSheet(std_style)
+             self.lbl_val_x.setText(f"X: {x:.2f} m")
+             self.lbl_val_f.setText(f"F: {f:.2f} kN")
+             self.lbl_val_m.setText(f"M: {m:.2f} kNm")
+@@ -560,6 +571,11 @@ class StructuralAppUI(QMainWindow):
+                 if load_ref['type'] == 'point':
+                     if col == 1:
+                         load_ref['x'] = mag
++                        pid = load_ref.get('pair_id')
++                        if pid is not None:
++                            for other in self.loads:
++                                if other is not load_ref and other.get('type') == 'point' and other.get('pair_id') == pid:
++                                    other['x'] = mag
+                     elif col == 2:
+                         load_ref['val'] = raw
+                 elif load_ref['type'] == 'dist':
+@@ -875,10 +891,19 @@ class StructuralAppUI(QMainWindow):
+             x = abs(vals['x'])
+             self.save_history()
+             if is_service:
+-                if abs(vals['p_d']) > 1e-9:
+-                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'})
+-                if abs(vals['p_l']) > 1e-9:
+-                    self.loads.append({'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'})
++                has_d = abs(vals['p_d']) > 1e-9
++                has_l = abs(vals['p_l']) > 1e-9
++                pid = str(uuid.uuid4())[:8] if (has_d and has_l) else None
++                if has_d:
++                    item_d = {'type': 'point', 'x': x, 'val': vals['p_d'], 'category': 'D'}
++                    if pid is not None:
++                        item_d['pair_id'] = pid
++                    self.loads.append(item_d)
++                if has_l:
++                    item_l = {'type': 'point', 'x': x, 'val': vals['p_l'], 'category': 'L'}
++                    if pid is not None:
++                        item_l['pair_id'] = pid
++                    self.loads.append(item_l)
+             else:
+                 self.loads.append({'type': 'point', 'x': x, 'val': vals['p_u']})
+             self.run_vba_analysis_engine()
+@@ -980,13 +1005,13 @@ class StructuralAppUI(QMainWindow):
+         elif self.end_supports.get('right', 'pinned') == 'fixed':
+             add_row('right_fixed', "Right Fixed Support", f"x = {total_beam_length:.2f} m", "Fixed (θ=0)", editable_cols=())
+ 
+-        _pt_counter = 0
++        _pt_numbers = assign_point_load_numbers(self.loads)
+         load_edit_cols = (0, 1, 2) if is_service else (1, 2)
+         for i, load in enumerate(self.loads):
+             cat_suffix = f" [{load.get('category', 'D')}]" if is_service else ""
+             if load['type'] == 'point':
+-                _pt_counter += 1
+-                r = add_row('load', f"P{_pt_counter}{cat_suffix}", f"X = {load['x']} m", f"{load['val']} kN", i, editable_cols=load_edit_cols)
++                _pt_n = _pt_numbers.get(i, i + 1)
++                r = add_row('load', f"P{_pt_n}{cat_suffix}", f"X = {load['x']} m", f"{load['val']} kN", i, editable_cols=load_edit_cols)
+                 self.table.item(r, 1).setToolTip("Edit position (m)")
+                 if is_service:
+                     self.table.item(r, 0).setToolTip("Edit category: D (Dead) or L (Live)")
+@@ -1033,6 +1058,7 @@ if __name__ == "__main__":
+     light_palette.setColor(QPalette.ColorRole.Highlight, QColor("#003366"))
+     light_palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+     app.setPalette(light_palette)
++    app.setStyleSheet("QToolTip { color: #1a1a1a; background-color: #ffffff; border: 1px solid #cccccc; }")
+     app.setFont(QFont("Segoe UI", 10))
+     window = StructuralAppUI()
+     window.show()
