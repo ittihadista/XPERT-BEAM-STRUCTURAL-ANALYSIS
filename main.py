@@ -65,6 +65,9 @@ class StructuralAppUI(QMainWindow):
         }
         self.current_file_path = None
         self._qsettings = QSettings("KeshlafSoft", "XBAnalysis")
+        self._recent_qsettings = QSettings("XpertEngineering", "XpertBeamAnalysis")
+        _raw_recent = self._recent_qsettings.value("recent_files", [], type=list)
+        self.recent_files = [str(p) for p in (_raw_recent or []) if p][:6]
         _saved_dir = self._qsettings.value("default_save_dir", "", type=str)
         if _saved_dir and os.path.isdir(_saved_dir):
             self.default_save_dir = _saved_dir
@@ -231,6 +234,17 @@ class StructuralAppUI(QMainWindow):
         for text, shortcut, func in [
             ("New", "Ctrl+N", self.file_new),
             ("Open...", "Ctrl+O", self.file_open),
+        ]:
+            action = QAction(text, self)
+            if shortcut:
+                action.setShortcut(QKeySequence(shortcut))
+            action.triggered.connect(func)
+            file_menu.addAction(action)
+
+        self.recent_files_menu = file_menu.addMenu("Recent Files")
+        self.update_recent_files_menu()
+
+        for text, shortcut, func in [
             ("Save", "Ctrl+S", self.file_save),
             ("Save As...", "", self.file_save_as),
             ("Print / Export PDF...", "Ctrl+P", self.file_print),
@@ -565,46 +579,103 @@ class StructuralAppUI(QMainWindow):
             QMessageBox.warning(self, "Invalid Input", f"Could not parse '{text_val}':\n{str(e)}\n\nPlease enter a valid number.")
             self.update_ui()
 
+    def _persist_recent_files(self):
+        try:
+            self._recent_qsettings.setValue("recent_files", list(self.recent_files))
+            self._recent_qsettings.sync()
+        except Exception:
+            pass
+
+    def add_to_recent_files(self, file_path):
+        norm = os.path.normpath(file_path)
+        self.recent_files = [p for p in self.recent_files if os.path.normpath(p).lower() != norm.lower()]
+        self.recent_files.insert(0, norm)
+        self.recent_files = self.recent_files[:6]
+        self._persist_recent_files()
+        self.update_recent_files_menu()
+
+    def clear_recent_files(self):
+        self.recent_files.clear()
+        self._persist_recent_files()
+        self.update_recent_files_menu()
+
+    def update_recent_files_menu(self):
+        if not hasattr(self, 'recent_files_menu') or self.recent_files_menu is None:
+            return
+        self.recent_files_menu.clear()
+        if not self.recent_files:
+            empty_act = QAction("(No Recent Files)", self)
+            empty_act.setEnabled(False)
+            self.recent_files_menu.addAction(empty_act)
+        else:
+            for idx, fpath in enumerate(self.recent_files, 1):
+                label = f"{idx}. {os.path.basename(fpath)}  ({fpath})"
+                act = QAction(label, self)
+                act.triggered.connect(lambda _chk=False, p=fpath: self.open_recent_file(p))
+                self.recent_files_menu.addAction(act)
+        self.recent_files_menu.addSeparator()
+        clr_act = QAction("Clear Recent Files", self)
+        clr_act.setEnabled(bool(self.recent_files))
+        clr_act.triggered.connect(self.clear_recent_files)
+        self.recent_files_menu.addAction(clr_act)
+
+    def open_recent_file(self, file_path):
+        if not os.path.isfile(file_path):
+            QMessageBox.warning(
+                self, "File Not Found",
+                f"The file no longer exists on disk and will be removed from Recent Files:\n{file_path}"
+            )
+            norm = os.path.normpath(file_path).lower()
+            self.recent_files = [p for p in self.recent_files if os.path.normpath(p).lower() != norm]
+            self._persist_recent_files()
+            self.update_recent_files_menu()
+            return
+        self._load_project_file(file_path)
+
+    def _load_project_file(self, file_name):
+        try:
+            with open(file_name, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                self.save_history()
+                self.spans = data.get('spans', [])
+                self.cantilevers = data.get('cantilevers', {'left': 0.0, 'right': 0.0})
+                loaded_es = data.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
+                self.end_supports = {
+                    'left': loaded_es.get('left', 'pinned') if self.cantilevers.get('left', 0.0) == 0 else 'pinned',
+                    'right': loaded_es.get('right', 'pinned') if self.cantilevers.get('right', 0.0) == 0 else 'pinned'
+                }
+                self.loads = data.get('loads', [])
+                loaded_ls = data.get('load_settings', {})
+                self.load_settings = {
+                    'mode': loaded_ls.get('mode', 'factored'),
+                    'gamma_D': float(loaded_ls.get('gamma_D', 1.4)),
+                    'gamma_L': float(loaded_ls.get('gamma_L', 1.7)),
+                    'envelope_enabled': bool(loaded_ls.get('envelope_enabled', False)) if loaded_ls.get('mode', 'factored') == 'service' else False,
+                    'envelope_display_mode': loaded_ls.get('envelope_display_mode', 'max_only'),
+                }
+                if 'section_properties' in data:
+                    sp = data['section_properties']
+                    sp.setdefault('E', 4700 * np.sqrt(sp.get('fc', 20)))
+                    sp.setdefault('I', sp.get('B', 0.2) * (sp.get('H', 0.4) ** 3) / 12.0)
+                    sp.setdefault('A', sp.get('B', 0.2) * sp.get('H', 0.4))
+                    self.section_properties = sp
+                self.current_file_path = file_name
+                self.default_save_dir = os.path.dirname(file_name)
+                self.persist_save_dir()
+                self.add_to_recent_files(file_name)
+                self.update_cantilever_button_state()
+                self.update_fixed_support_button_state()
+                self.run_vba_analysis_engine()
+                self.update_ui()
+                self.update_title()
+                QMessageBox.information(self, "Success", f"Project loaded successfully from {file_name}")
+        except Exception as e:
+            QMessageBox.critical(self, "Error", f"Failed to load file:\n{str(e)}")
+
     def file_open(self):
         file_name, _ = QFileDialog.getOpenFileName(self, "Open Project", self.default_save_dir, "Xpert Files (*.xpt);;All Files (*)")
         if file_name:
-            try:
-                with open(file_name, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    self.save_history()
-                    self.spans = data.get('spans', [])
-                    self.cantilevers = data.get('cantilevers', {'left': 0.0, 'right': 0.0})
-                    loaded_es = data.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
-                    self.end_supports = {
-                        'left': loaded_es.get('left', 'pinned') if self.cantilevers.get('left', 0.0) == 0 else 'pinned',
-                        'right': loaded_es.get('right', 'pinned') if self.cantilevers.get('right', 0.0) == 0 else 'pinned'
-                    }
-                    self.loads = data.get('loads', [])
-                    loaded_ls = data.get('load_settings', {})
-                    self.load_settings = {
-                        'mode': loaded_ls.get('mode', 'factored'),
-                        'gamma_D': float(loaded_ls.get('gamma_D', 1.4)),
-                        'gamma_L': float(loaded_ls.get('gamma_L', 1.7)),
-                        'envelope_enabled': bool(loaded_ls.get('envelope_enabled', False)) if loaded_ls.get('mode', 'factored') == 'service' else False,
-                        'envelope_display_mode': loaded_ls.get('envelope_display_mode', 'max_only'),
-                    }
-                    if 'section_properties' in data:
-                        sp = data['section_properties']
-                        sp.setdefault('E', 4700 * np.sqrt(sp.get('fc', 20)))
-                        sp.setdefault('I', sp.get('B', 0.2) * (sp.get('H', 0.4) ** 3) / 12.0)
-                        sp.setdefault('A', sp.get('B', 0.2) * sp.get('H', 0.4))
-                        self.section_properties = sp
-                    self.current_file_path = file_name
-                    self.default_save_dir = os.path.dirname(file_name)
-                    self.persist_save_dir()
-                    self.update_cantilever_button_state()
-                    self.update_fixed_support_button_state()
-                    self.run_vba_analysis_engine()
-                    self.update_ui()
-                    self.update_title()
-                    QMessageBox.information(self, "Success", f"Project loaded successfully from {file_name}")
-            except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to load file:\n{str(e)}")
+            self._load_project_file(file_name)
 
     def file_save(self):
         if not self.current_file_path:
@@ -634,6 +705,7 @@ class StructuralAppUI(QMainWindow):
             }
             with open(file_name, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=4)
+            self.add_to_recent_files(file_name)
             self.update_title()
             QMessageBox.information(self, "Success", f"Project saved successfully to:\n{file_name}")
         except Exception as e:

@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in 
 
 The format follows [Semantic Versioning](https://semver.org/).
 
+## [v1.3.3] - 2026-12-17
+### Final Visual Polish, Recent Files Menu & About Dialog Layout
+- **Bounded SFD & BMD Baselines (`canvas.py`)**: Replaced `axhline(0)` with bounded line segments (`[0, total_length]`, `lw=1.0`) so baselines never overhang into horizontal padding.
+- **Crisp Diagram Linewidth (`canvas.py`)**: Reduced SFD and BMD outer curve and end closing line (`vlines`) thickness from `lw=2.0` to `lw=1.0` across both single-case and Envelope modes.
+- **Recent Files Submenu (`main.py`)**: Added **Recent Files** submenu under `File` tracking the last 6 opened/saved `.xpt` files via `QSettings("XpertEngineering", "XpertBeamAnalysis")`, with missing-file cleanup and **Clear Recent Files**.
+- **About Dialog Layout (`dialogs.py`)**: Restored the bilingual RTL Arabic/English About dialog with license notice, author credits (`YOUSEF MOHAMMED KESHLAF`), contact details, and dynamic `APP_VERSION`.
+- Bumped `APP_VERSION` in `engine.py` to `1.3.3`.
+
 ## [v1.3.2] - 2026-12-17
 ### Envelope Display Mode Toggle
 - **Preferences (`dialogs.py`, `main.py`)**: Added **Envelope Display Mode** selector (`Outer Envelope Only (Max Values)` default `'max_only'` vs. `Show All Load Cases + Envelope` `'all_cases'`) in `SettingsDialog`, enabled only when both **Service Loads** and **Enable Envelope Analysis** are active, and persisted in `.xpt` project files.

@@ -348,13 +348,13 @@ class MplCanvas(FigureCanvas):
                     for idx_c, cc in enumerate(case_curves):
                         c_col = case_palette[idx_c % len(case_palette)]
                         self.axes_shear.plot(x_shear_full, cc['v'], color=c_col, lw=0.9, alpha=0.75, zorder=3)
-                    self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0, zorder=4)
-                    self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0, zorder=4)
-                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=1.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=1.0, zorder=4)
+                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=1.0, zorder=4)
                 else:
-                    self.axes_shear.plot(x_shear_full, v_pos, color=sfd_hex, lw=2.0, zorder=4)
-                    self.axes_shear.plot(x_shear_full, v_neg, color=sfd_hex, lw=2.0, zorder=4)
-                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_neg[0], v_neg[-1]], [v_pos[0], v_pos[-1]], color=sfd_hex, lw=2.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_pos, color=sfd_hex, lw=1.0, zorder=4)
+                    self.axes_shear.plot(x_shear_full, v_neg, color=sfd_hex, lw=1.0, zorder=4)
+                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_neg[0], v_neg[-1]], [v_pos[0], v_pos[-1]], color=sfd_hex, lw=1.0, zorder=4)
                 for x_p in support_x:
                     idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
                     idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
@@ -371,11 +371,11 @@ class MplCanvas(FigureCanvas):
                             self.axes_shear.annotate(f'{v_show_r:.1f}', (x_p, v_show_r), textcoords="offset points", xytext=(4, 4 if v_show_r >= 0 else -11),
                                                      ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
             else:
-                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
+                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=1.0)
                 self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
                 if sfd_hatch_enabled:
                     self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
-                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
+                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=1.0)
                 for x_p in sorted_drop_x:
                     if cat_map[round(x_p, 6)] == 'zero':
                         continue
@@ -390,7 +390,7 @@ class MplCanvas(FigureCanvas):
                         self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
                                                  ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
 
-        self.axes_shear.axhline(0, color=sfd_hex, lw=1.3)
+        self.axes_shear.plot([0, total_length], [0, 0], color=sfd_hex, lw=1.0)
         self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
         self.axes_shear.yaxis.set_visible(False)
         self.axes_shear.tick_params(labelbottom=False, bottom=False)
@@ -412,13 +412,13 @@ class MplCanvas(FigureCanvas):
                     for idx_c, cc in enumerate(case_curves):
                         c_col = case_palette[idx_c % len(case_palette)]
                         self.axes_moment.plot(x_moment_full, -np.array(cc['m']), color=c_col, lw=0.9, alpha=0.75, zorder=3)
-                    self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0, zorder=4)
-                    self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0, zorder=4)
-                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=1.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=1.0, zorder=4)
+                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=1.0, zorder=4)
                 else:
-                    self.axes_moment.plot(x_moment_full, plot_hog, color=bmd_hex, lw=2.0, zorder=4)
-                    self.axes_moment.plot(x_moment_full, plot_sag, color=bmd_hex, lw=2.0, zorder=4)
-                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_sag[0], plot_sag[-1]], [plot_hog[0], plot_hog[-1]], color=bmd_hex, lw=2.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_hog, color=bmd_hex, lw=1.0, zorder=4)
+                    self.axes_moment.plot(x_moment_full, plot_sag, color=bmd_hex, lw=1.0, zorder=4)
+                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_sag[0], plot_sag[-1]], [plot_hog[0], plot_hog[-1]], color=bmd_hex, lw=1.0, zorder=4)
 
                 for i, x_supp in enumerate(support_x):
                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
@@ -442,11 +442,11 @@ class MplCanvas(FigureCanvas):
                                                       bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
             else:
                 plot_m = [-m for m in m_moment_full]
-                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
+                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=1.0)
                 self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
                 if bmd_hatch_enabled:
                     self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
-                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
+                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=1.0)
 
                 for i, x_supp in enumerate(support_x):
                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
@@ -473,7 +473,7 @@ class MplCanvas(FigureCanvas):
             span_y = max(abs(y_max_cur - y_min_cur), 1.0)
             self.axes_moment.set_ylim(min(y_min_cur, 0.0) - 0.22 * span_y, max(y_max_cur, 0.0) + 0.18 * span_y)
 
-        self.axes_moment.axhline(0, color=bmd_hex, lw=1.3)
+        self.axes_moment.plot([0, total_length], [0, 0], color=bmd_hex, lw=1.0)
         self.axes_moment.text(0.0, 1.15, 'Bending Moment Diagram - BMD (kN.m)', transform=self.axes_moment.transAxes, fontsize=9.0, fontweight='bold')
         self.axes_moment.yaxis.set_visible(False)
         self.axes_moment.tick_params(labelbottom=False, bottom=False)

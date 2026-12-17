@@ -315,37 +315,68 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(f"About {APP_NAME} ({APP_TAG})")
-        self.setFixedSize(460, 320)
+        self.setFixedSize(520, 500)
         layout = QVBoxLayout(self)
+
         title_lbl = QLabel(f"{APP_NAME} ({APP_TAG})")
         title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ver_lbl = QLabel(f"Version {APP_VERSION}  —  {APP_TAG} Release")
-        ver_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
-        ver_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        desc = QLabel(
-            "<b>Structural Analysis of Continuous Beams</b><br>"
-            "Slope-Deflection Method Engine • Live SFD &amp; BMD • Academic Report<br><br>"
-            "Developed by <b>Xpert Engineering</b><br>"
-            "Eng. Yousef Keshlaf"
+
+        sub_lbl = QLabel("Continuous Beam Structural Analysis Engine")
+        sub_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
+        sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        about_html = (
+            "<div dir='rtl' style='font-size: 10pt; color: #222222; line-height: 1.45;'>"
+            "<b>عن التطبيق (About):</b><br>"
+            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.<br>"
+            "يهدف التطبيق إلى تقديم تجربة تعليمية وهندسية تفاعلية تتيح للمهندس والطالب استعراض خطوات الحل اليدوي وقيم القص والعزوم."
+            "</div>"
         )
-        desc.setWordWrap(True)
-        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        desc.setStyleSheet("font-size: 10pt; color: #222222;")
-        contact = QLabel(
-            'Email: <a href="mailto:yousefkeshlaf@gmail.com">yousefkeshlaf@gmail.com</a><br>'
-            'Phone: +218916634141 &nbsp;|&nbsp; +218926634141'
+        about_lbl = QLabel(about_html)
+        about_lbl.setWordWrap(True)
+        about_lbl.setTextFormat(Qt.TextFormat.RichText)
+
+        meta_html = (
+            f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
+            f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
+            f"<b>Version:</b> {APP_VERSION} (Pre-release)<br>"
+            f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
+            f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
+            f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
+            f"<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF"
+            f"</div>"
         )
-        contact.setOpenExternalLinks(True)
-        contact.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        contact.setStyleSheet("font-size: 10pt; color: #003366; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 10px;")
+        meta_lbl = QLabel(meta_html)
+        meta_lbl.setWordWrap(True)
+        meta_lbl.setTextFormat(Qt.TextFormat.RichText)
+
+        contact_html = (
+            "<div style='font-size: 9.5pt; color: #003366; background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
+            "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
+            "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
+            "• <b>Address:</b> Tripoli - Libya<br>"
+            '• <b>E-Mail:</b> <a href="mailto:Alittihad_EC@outlook.com">Alittihad_EC@outlook.com</a><br>'
+            "• <b>Tel:</b> 00218920959914<br>"
+            "• <b>WhatsApp:</b> 00218920959914<br>"
+            "• <b>Facebook:</b> -"
+            "</div>"
+        )
+        contact_lbl = QLabel(contact_html)
+        contact_lbl.setWordWrap(True)
+        contact_lbl.setTextFormat(Qt.TextFormat.RichText)
+        contact_lbl.setOpenExternalLinks(True)
+
         layout.addWidget(title_lbl)
-        layout.addWidget(ver_lbl)
-        layout.addSpacing(8)
-        layout.addWidget(desc)
-        layout.addSpacing(8)
-        layout.addWidget(contact)
+        layout.addWidget(sub_lbl)
+        layout.addSpacing(6)
+        layout.addWidget(about_lbl)
+        layout.addSpacing(6)
+        layout.addWidget(meta_lbl)
+        layout.addSpacing(6)
+        layout.addWidget(contact_lbl)
         layout.addStretch()
+
         btn_close = QPushButton("Close")
         btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px;")
         btn_close.clicked.connect(self.accept)

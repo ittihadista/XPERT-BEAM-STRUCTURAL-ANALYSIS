@@ -1,0 +1,418 @@
+﻿commit 56a07a4a561aeb51e6dfa141d230ed21d279cb2b
+Author: ittihadista <ittihadista@hotmail.com>
+Date:   Thu Dec 17 15:27:48 2026 +0200
+
+    v1.3.3: Trim SFD/BMD baselines, halve curve linewidth, add Recent Files menu, and restore About dialog layout
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 06d997c..4b31b6b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,14 @@ All notable changes to **Xpert Beam Structural Analysis** will be documented in
+ 
+ The format follows [Semantic Versioning](https://semver.org/).
+ 
++## [v1.3.3] - 2026-12-17
++### Final Visual Polish, Recent Files Menu & About Dialog Layout
++- **Bounded SFD & BMD Baselines (`canvas.py`)**: Replaced `axhline(0)` with bounded line segments (`[0, total_length]`, `lw=1.0`) so baselines never overhang into horizontal padding.
++- **Crisp Diagram Linewidth (`canvas.py`)**: Reduced SFD and BMD outer curve and end closing line (`vlines`) thickness from `lw=2.0` to `lw=1.0` across both single-case and Envelope modes.
++- **Recent Files Submenu (`main.py`)**: Added **Recent Files** submenu under `File` tracking the last 6 opened/saved `.xpt` files via `QSettings("XpertEngineering", "XpertBeamAnalysis")`, with missing-file cleanup and **Clear Recent Files**.
++- **About Dialog Layout (`dialogs.py`)**: Restored the bilingual RTL Arabic/English About dialog with license notice, author credits (`YOUSEF MOHAMMED KESHLAF`), contact details, and dynamic `APP_VERSION`.
++- Bumped `APP_VERSION` in `engine.py` to `1.3.3`.
++
+ ## [v1.3.2] - 2026-12-17
+ ### Envelope Display Mode Toggle
+ - **Preferences (`dialogs.py`, `main.py`)**: Added **Envelope Display Mode** selector (`Outer Envelope Only (Max Values)` default `'max_only'` vs. `Show All Load Cases + Envelope` `'all_cases'`) in `SettingsDialog`, enabled only when both **Service Loads** and **Enable Envelope Analysis** are active, and persisted in `.xpt` project files.
+diff --git a/PROJECT_CONTEXT.md b/PROJECT_CONTEXT.md
+index 7893f65..bc0ec68 100644
+--- a/PROJECT_CONTEXT.md
++++ b/PROJECT_CONTEXT.md
+@@ -1,7 +1,7 @@
+ # Project Context — Xpert Beam Structural Analysis
+ 
+ ## 1. Project Purpose
+-**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.2"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
++**Xpert Beam Analysis** (`APP_NAME = "Xpert Beam Analysis"`, `APP_VERSION = "1.3.3"`) is a desktop structural engineering application for **Continuous Beam Structural Analysis** using the **Slope-Deflection Method**. It is built with **Python**, **PyQt6**, **NumPy**, and **Matplotlib**, supporting multi-span continuous beams with optional left/right cantilevers or end fixed supports, Service (Dead/Live) and Factored load modes, Live Load Patterning Envelope Analysis, interactive SFD/BMD visualization, forced Light Theme (`Fusion`), responsive layout, live cursor readout, detailed calculation reports, and print/PDF export.
+ 
+ ---
+ 
+diff --git a/canvas.py b/canvas.py
+index 5562d66..4efa2c9 100644
+--- a/canvas.py
++++ b/canvas.py
+@@ -348,13 +348,13 @@ class MplCanvas(FigureCanvas):
+                     for idx_c, cc in enumerate(case_curves):
+                         c_col = case_palette[idx_c % len(case_palette)]
+                         self.axes_shear.plot(x_shear_full, cc['v'], color=c_col, lw=0.9, alpha=0.75, zorder=3)
+-                    self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=2.0, zorder=4)
+-                    self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=2.0, zorder=4)
+-                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=2.0, zorder=4)
++                    self.axes_shear.plot(x_shear_full, v_max_arr, color=sfd_hex, lw=1.0, zorder=4)
++                    self.axes_shear.plot(x_shear_full, v_min_arr, color=sfd_hex, lw=1.0, zorder=4)
++                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_min_arr[0], v_min_arr[-1]], [v_max_arr[0], v_max_arr[-1]], color=sfd_hex, lw=1.0, zorder=4)
+                 else:
+-                    self.axes_shear.plot(x_shear_full, v_pos, color=sfd_hex, lw=2.0, zorder=4)
+-                    self.axes_shear.plot(x_shear_full, v_neg, color=sfd_hex, lw=2.0, zorder=4)
+-                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_neg[0], v_neg[-1]], [v_pos[0], v_pos[-1]], color=sfd_hex, lw=2.0, zorder=4)
++                    self.axes_shear.plot(x_shear_full, v_pos, color=sfd_hex, lw=1.0, zorder=4)
++                    self.axes_shear.plot(x_shear_full, v_neg, color=sfd_hex, lw=1.0, zorder=4)
++                    self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], [v_neg[0], v_neg[-1]], [v_pos[0], v_pos[-1]], color=sfd_hex, lw=1.0, zorder=4)
+                 for x_p in support_x:
+                     idx_l = int(np.argmin(np.abs(x_shear_full - (x_p - 1e-3))))
+                     idx_r = int(np.argmin(np.abs(x_shear_full - (x_p + 1e-3))))
+@@ -371,11 +371,11 @@ class MplCanvas(FigureCanvas):
+                             self.axes_shear.annotate(f'{v_show_r:.1f}', (x_p, v_show_r), textcoords="offset points", xytext=(4, 4 if v_show_r >= 0 else -11),
+                                                      ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+             else:
+-                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=2.0)
++                self.axes_shear.plot(x_shear_full, v_shear_full, color=sfd_hex, lw=1.0)
+                 self.axes_shear.fill_between(x_shear_full, 0, v_shear_full, color=sfd_hex, alpha=0.2)
+                 if sfd_hatch_enabled:
+                     self.draw_custom_hatch(self.axes_shear, x_shear_full, v_shear_full, sfd_hex, sfd_hatch_spacing)
+-                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=2.0)
++                self.axes_shear.vlines([x_shear_full[0], x_shear_full[-1]], 0, [v_shear_full[0], v_shear_full[-1]], color=sfd_hex, lw=1.0)
+                 for x_p in sorted_drop_x:
+                     if cat_map[round(x_p, 6)] == 'zero':
+                         continue
+@@ -390,7 +390,7 @@ class MplCanvas(FigureCanvas):
+                         self.axes_shear.annotate(f'{v_right:.1f}', (x_p, v_right), textcoords="offset points", xytext=(4, 4 if v_right >= 0 else -11),
+                                                  ha='left', fontsize=8.5, fontweight='bold', color=sfd_hex, bbox=dict(boxstyle='round,pad=0.12', fc='white', ec='none', alpha=0.85))
+ 
+-        self.axes_shear.axhline(0, color=sfd_hex, lw=1.3)
++        self.axes_shear.plot([0, total_length], [0, 0], color=sfd_hex, lw=1.0)
+         self.axes_shear.text(0.0, 1.12, 'Shear Force Diagram - SFD (kN)', transform=self.axes_shear.transAxes, fontsize=9.0, fontweight='bold')
+         self.axes_shear.yaxis.set_visible(False)
+         self.axes_shear.tick_params(labelbottom=False, bottom=False)
+@@ -412,13 +412,13 @@ class MplCanvas(FigureCanvas):
+                     for idx_c, cc in enumerate(case_curves):
+                         c_col = case_palette[idx_c % len(case_palette)]
+                         self.axes_moment.plot(x_moment_full, -np.array(cc['m']), color=c_col, lw=0.9, alpha=0.75, zorder=3)
+-                    self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=2.0, zorder=4)
+-                    self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=2.0, zorder=4)
+-                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=2.0, zorder=4)
++                    self.axes_moment.plot(x_moment_full, plot_m_max, color=bmd_hex, lw=1.0, zorder=4)
++                    self.axes_moment.plot(x_moment_full, plot_m_min, color=bmd_hex, lw=1.0, zorder=4)
++                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_m_max[0], plot_m_max[-1]], [plot_m_min[0], plot_m_min[-1]], color=bmd_hex, lw=1.0, zorder=4)
+                 else:
+-                    self.axes_moment.plot(x_moment_full, plot_hog, color=bmd_hex, lw=2.0, zorder=4)
+-                    self.axes_moment.plot(x_moment_full, plot_sag, color=bmd_hex, lw=2.0, zorder=4)
+-                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_sag[0], plot_sag[-1]], [plot_hog[0], plot_hog[-1]], color=bmd_hex, lw=2.0, zorder=4)
++                    self.axes_moment.plot(x_moment_full, plot_hog, color=bmd_hex, lw=1.0, zorder=4)
++                    self.axes_moment.plot(x_moment_full, plot_sag, color=bmd_hex, lw=1.0, zorder=4)
++                    self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], [plot_sag[0], plot_sag[-1]], [plot_hog[0], plot_hog[-1]], color=bmd_hex, lw=1.0, zorder=4)
+ 
+                 for i, x_supp in enumerate(support_x):
+                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
+@@ -442,11 +442,11 @@ class MplCanvas(FigureCanvas):
+                                                       bbox=dict(boxstyle='round,pad=0.15', fc='white', ec='none', alpha=0.9))
+             else:
+                 plot_m = [-m for m in m_moment_full]
+-                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=2.0)
++                self.axes_moment.plot(x_moment_full, plot_m, color=bmd_hex, lw=1.0)
+                 self.axes_moment.fill_between(x_moment_full, 0, plot_m, color=bmd_hex, alpha=0.2)
+                 if bmd_hatch_enabled:
+                     self.draw_custom_hatch(self.axes_moment, x_moment_full, plot_m, bmd_hex, bmd_hatch_spacing)
+-                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=2.0)
++                self.axes_moment.vlines([x_moment_full[0], x_moment_full[-1]], 0, [plot_m[0], plot_m[-1]], color=bmd_hex, lw=1.0)
+ 
+                 for i, x_supp in enumerate(support_x):
+                     idx = int(np.argmin(np.abs(x_moment_full - x_supp)))
+@@ -473,7 +473,7 @@ class MplCanvas(FigureCanvas):
+             span_y = max(abs(y_max_cur - y_min_cur), 1.0)
+             self.axes_moment.set_ylim(min(y_min_cur, 0.0) - 0.22 * span_y, max(y_max_cur, 0.0) + 0.18 * span_y)
+ 
+-        self.axes_moment.axhline(0, color=bmd_hex, lw=1.3)
++        self.axes_moment.plot([0, total_length], [0, 0], color=bmd_hex, lw=1.0)
+         self.axes_moment.text(0.0, 1.15, 'Bending Moment Diagram - BMD (kN.m)', transform=self.axes_moment.transAxes, fontsize=9.0, fontweight='bold')
+         self.axes_moment.yaxis.set_visible(False)
+         self.axes_moment.tick_params(labelbottom=False, bottom=False)
+diff --git a/dialogs.py b/dialogs.py
+index 655d5c6..88cf984 100644
+--- a/dialogs.py
++++ b/dialogs.py
+@@ -315,37 +315,68 @@ class AboutDialog(QDialog):
+     def __init__(self, parent=None):
+         super().__init__(parent)
+         self.setWindowTitle(f"About {APP_NAME} ({APP_TAG})")
+-        self.setFixedSize(460, 320)
++        self.setFixedSize(520, 500)
+         layout = QVBoxLayout(self)
++
+         title_lbl = QLabel(f"{APP_NAME} ({APP_TAG})")
+         title_lbl.setStyleSheet("font-size: 16pt; font-weight: bold; color: #003366;")
+         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+-        ver_lbl = QLabel(f"Version {APP_VERSION}  —  {APP_TAG} Release")
+-        ver_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
+-        ver_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+-        desc = QLabel(
+-            "<b>Structural Analysis of Continuous Beams</b><br>"
+-            "Slope-Deflection Method Engine • Live SFD &amp; BMD • Academic Report<br><br>"
+-            "Developed by <b>Xpert Engineering</b><br>"
+-            "Eng. Yousef Keshlaf"
++
++        sub_lbl = QLabel("Continuous Beam Structural Analysis Engine")
++        sub_lbl.setStyleSheet("font-size: 10pt; font-weight: bold; color: #555555;")
++        sub_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
++
++        about_html = (
++            "<div dir='rtl' style='font-size: 10pt; color: #222222; line-height: 1.45;'>"
++            "<b>عن التطبيق (About):</b><br>"
++            "تطبيق هندسي متكامل ومخصص لتحليل الكمرات المستمرة (Continuous Beams) باستخدام طريقة Slope Deflection.<br>"
++            "يهدف التطبيق إلى تقديم تجربة تعليمية وهندسية تفاعلية تتيح للمهندس والطالب استعراض خطوات الحل اليدوي وقيم القص والعزوم."
++            "</div>"
++        )
++        about_lbl = QLabel(about_html)
++        about_lbl.setWordWrap(True)
++        about_lbl.setTextFormat(Qt.TextFormat.RichText)
++
++        meta_html = (
++            f"<div style='font-size: 9.5pt; color: #1a1a1a; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
++            f"<b>Full Name:</b> {APP_NAME} &nbsp;|&nbsp; <b>Short Name:</b> XB Analysis<br>"
++            f"<b>Version:</b> {APP_VERSION} (Pre-release)<br>"
++            f"<div dir='rtl' style='margin-top: 4px;'><b>الترخيص (License):</b> "
++            f"<span style='color: green; font-weight: bold;'>التطبيق مجاني بالكامل 100% للاستخدام الهندسي والتعليمي.</span></div>"
++            f"<div dir='rtl' style='margin-top: 4px;'><b>إعداد:</b> المهندس يوسف محمد كشلاف</div>"
++            f"<b>Developed by:</b> YOUSEF MOHAMMED KESHLAF"
++            f"</div>"
+         )
+-        desc.setWordWrap(True)
+-        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+-        desc.setStyleSheet("font-size: 10pt; color: #222222;")
+-        contact = QLabel(
+-            'Email: <a href="mailto:yousefkeshlaf@gmail.com">yousefkeshlaf@gmail.com</a><br>'
+-            'Phone: +218916634141 &nbsp;|&nbsp; +218926634141'
++        meta_lbl = QLabel(meta_html)
++        meta_lbl.setWordWrap(True)
++        meta_lbl.setTextFormat(Qt.TextFormat.RichText)
++
++        contact_html = (
++            "<div style='font-size: 9.5pt; color: #003366; background-color: #f8fafc; border: 1px solid #d8e1eb; border-radius: 6px; padding: 8px;'>"
++            "<div dir='rtl'><b>بيانات التواصل (Contact Info):</b><br>"
++            "للتواصل معنا لإبداء الملاحظات والمقترحات لتطوير التطبيق:</div>"
++            "• <b>Address:</b> Tripoli - Libya<br>"
++            '• <b>E-Mail:</b> <a href="mailto:Alittihad_EC@outlook.com">Alittihad_EC@outlook.com</a><br>'
++            "• <b>Tel:</b> 00218920959914<br>"
++            "• <b>WhatsApp:</b> 00218920959914<br>"
++            "• <b>Facebook:</b> -"
++            "</div>"
+         )
+-        contact.setOpenExternalLinks(True)
+-        contact.setAlignment(Qt.AlignmentFlag.AlignCenter)
+-        contact.setStyleSheet("font-size: 10pt; color: #003366; background-color: #f4f7fa; border: 1px solid #d8e1eb; border-radius: 6px; padding: 10px;")
++        contact_lbl = QLabel(contact_html)
++        contact_lbl.setWordWrap(True)
++        contact_lbl.setTextFormat(Qt.TextFormat.RichText)
++        contact_lbl.setOpenExternalLinks(True)
++
+         layout.addWidget(title_lbl)
+-        layout.addWidget(ver_lbl)
+-        layout.addSpacing(8)
+-        layout.addWidget(desc)
+-        layout.addSpacing(8)
+-        layout.addWidget(contact)
++        layout.addWidget(sub_lbl)
++        layout.addSpacing(6)
++        layout.addWidget(about_lbl)
++        layout.addSpacing(6)
++        layout.addWidget(meta_lbl)
++        layout.addSpacing(6)
++        layout.addWidget(contact_lbl)
+         layout.addStretch()
++
+         btn_close = QPushButton("Close")
+         btn_close.setStyleSheet("background-color: #003366; color: white; font-weight: bold; padding: 6px 24px;")
+         btn_close.clicked.connect(self.accept)
+diff --git a/engine.py b/engine.py
+index 2ec6b79..bcaa510 100644
+--- a/engine.py
++++ b/engine.py
+@@ -1,7 +1,7 @@
+ import numpy as np
+ 
+ APP_NAME = "Xpert Beam Analysis"
+-APP_VERSION = "1.3.2"
++APP_VERSION = "1.3.3"
+ APP_TAG = "Beta"
+ 
+ # Earthy / muted structural-engineering palette (for distributed-load segments)
+diff --git a/main.py b/main.py
+index 4b8abec..4ca6bad 100644
+--- a/main.py
++++ b/main.py
+@@ -65,6 +65,9 @@ class StructuralAppUI(QMainWindow):
+         }
+         self.current_file_path = None
+         self._qsettings = QSettings("KeshlafSoft", "XBAnalysis")
++        self._recent_qsettings = QSettings("XpertEngineering", "XpertBeamAnalysis")
++        _raw_recent = self._recent_qsettings.value("recent_files", [], type=list)
++        self.recent_files = [str(p) for p in (_raw_recent or []) if p][:6]
+         _saved_dir = self._qsettings.value("default_save_dir", "", type=str)
+         if _saved_dir and os.path.isdir(_saved_dir):
+             self.default_save_dir = _saved_dir
+@@ -231,6 +234,17 @@ class StructuralAppUI(QMainWindow):
+         for text, shortcut, func in [
+             ("New", "Ctrl+N", self.file_new),
+             ("Open...", "Ctrl+O", self.file_open),
++        ]:
++            action = QAction(text, self)
++            if shortcut:
++                action.setShortcut(QKeySequence(shortcut))
++            action.triggered.connect(func)
++            file_menu.addAction(action)
++
++        self.recent_files_menu = file_menu.addMenu("Recent Files")
++        self.update_recent_files_menu()
++
++        for text, shortcut, func in [
+             ("Save", "Ctrl+S", self.file_save),
+             ("Save As...", "", self.file_save_as),
+             ("Print / Export PDF...", "Ctrl+P", self.file_print),
+@@ -565,46 +579,103 @@ class StructuralAppUI(QMainWindow):
+             QMessageBox.warning(self, "Invalid Input", f"Could not parse '{text_val}':\n{str(e)}\n\nPlease enter a valid number.")
+             self.update_ui()
+ 
++    def _persist_recent_files(self):
++        try:
++            self._recent_qsettings.setValue("recent_files", list(self.recent_files))
++            self._recent_qsettings.sync()
++        except Exception:
++            pass
++
++    def add_to_recent_files(self, file_path):
++        norm = os.path.normpath(file_path)
++        self.recent_files = [p for p in self.recent_files if os.path.normpath(p).lower() != norm.lower()]
++        self.recent_files.insert(0, norm)
++        self.recent_files = self.recent_files[:6]
++        self._persist_recent_files()
++        self.update_recent_files_menu()
++
++    def clear_recent_files(self):
++        self.recent_files.clear()
++        self._persist_recent_files()
++        self.update_recent_files_menu()
++
++    def update_recent_files_menu(self):
++        if not hasattr(self, 'recent_files_menu') or self.recent_files_menu is None:
++            return
++        self.recent_files_menu.clear()
++        if not self.recent_files:
++            empty_act = QAction("(No Recent Files)", self)
++            empty_act.setEnabled(False)
++            self.recent_files_menu.addAction(empty_act)
++        else:
++            for idx, fpath in enumerate(self.recent_files, 1):
++                label = f"{idx}. {os.path.basename(fpath)}  ({fpath})"
++                act = QAction(label, self)
++                act.triggered.connect(lambda _chk=False, p=fpath: self.open_recent_file(p))
++                self.recent_files_menu.addAction(act)
++        self.recent_files_menu.addSeparator()
++        clr_act = QAction("Clear Recent Files", self)
++        clr_act.setEnabled(bool(self.recent_files))
++        clr_act.triggered.connect(self.clear_recent_files)
++        self.recent_files_menu.addAction(clr_act)
++
++    def open_recent_file(self, file_path):
++        if not os.path.isfile(file_path):
++            QMessageBox.warning(
++                self, "File Not Found",
++                f"The file no longer exists on disk and will be removed from Recent Files:\n{file_path}"
++            )
++            norm = os.path.normpath(file_path).lower()
++            self.recent_files = [p for p in self.recent_files if os.path.normpath(p).lower() != norm]
++            self._persist_recent_files()
++            self.update_recent_files_menu()
++            return
++        self._load_project_file(file_path)
++
++    def _load_project_file(self, file_name):
++        try:
++            with open(file_name, 'r', encoding='utf-8') as f:
++                data = json.load(f)
++                self.save_history()
++                self.spans = data.get('spans', [])
++                self.cantilevers = data.get('cantilevers', {'left': 0.0, 'right': 0.0})
++                loaded_es = data.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
++                self.end_supports = {
++                    'left': loaded_es.get('left', 'pinned') if self.cantilevers.get('left', 0.0) == 0 else 'pinned',
++                    'right': loaded_es.get('right', 'pinned') if self.cantilevers.get('right', 0.0) == 0 else 'pinned'
++                }
++                self.loads = data.get('loads', [])
++                loaded_ls = data.get('load_settings', {})
++                self.load_settings = {
++                    'mode': loaded_ls.get('mode', 'factored'),
++                    'gamma_D': float(loaded_ls.get('gamma_D', 1.4)),
++                    'gamma_L': float(loaded_ls.get('gamma_L', 1.7)),
++                    'envelope_enabled': bool(loaded_ls.get('envelope_enabled', False)) if loaded_ls.get('mode', 'factored') == 'service' else False,
++                    'envelope_display_mode': loaded_ls.get('envelope_display_mode', 'max_only'),
++                }
++                if 'section_properties' in data:
++                    sp = data['section_properties']
++                    sp.setdefault('E', 4700 * np.sqrt(sp.get('fc', 20)))
++                    sp.setdefault('I', sp.get('B', 0.2) * (sp.get('H', 0.4) ** 3) / 12.0)
++                    sp.setdefault('A', sp.get('B', 0.2) * sp.get('H', 0.4))
++                    self.section_properties = sp
++                self.current_file_path = file_name
++                self.default_save_dir = os.path.dirname(file_name)
++                self.persist_save_dir()
++                self.add_to_recent_files(file_name)
++                self.update_cantilever_button_state()
++                self.update_fixed_support_button_state()
++                self.run_vba_analysis_engine()
++                self.update_ui()
++                self.update_title()
++                QMessageBox.information(self, "Success", f"Project loaded successfully from {file_name}")
++        except Exception as e:
++            QMessageBox.critical(self, "Error", f"Failed to load file:\n{str(e)}")
++
+     def file_open(self):
+         file_name, _ = QFileDialog.getOpenFileName(self, "Open Project", self.default_save_dir, "Xpert Files (*.xpt);;All Files (*)")
+         if file_name:
+-            try:
+-                with open(file_name, 'r', encoding='utf-8') as f:
+-                    data = json.load(f)
+-                    self.save_history()
+-                    self.spans = data.get('spans', [])
+-                    self.cantilevers = data.get('cantilevers', {'left': 0.0, 'right': 0.0})
+-                    loaded_es = data.get('end_supports', {'left': 'pinned', 'right': 'pinned'})
+-                    self.end_supports = {
+-                        'left': loaded_es.get('left', 'pinned') if self.cantilevers.get('left', 0.0) == 0 else 'pinned',
+-                        'right': loaded_es.get('right', 'pinned') if self.cantilevers.get('right', 0.0) == 0 else 'pinned'
+-                    }
+-                    self.loads = data.get('loads', [])
+-                    loaded_ls = data.get('load_settings', {})
+-                    self.load_settings = {
+-                        'mode': loaded_ls.get('mode', 'factored'),
+-                        'gamma_D': float(loaded_ls.get('gamma_D', 1.4)),
+-                        'gamma_L': float(loaded_ls.get('gamma_L', 1.7)),
+-                        'envelope_enabled': bool(loaded_ls.get('envelope_enabled', False)) if loaded_ls.get('mode', 'factored') == 'service' else False,
+-                        'envelope_display_mode': loaded_ls.get('envelope_display_mode', 'max_only'),
+-                    }
+-                    if 'section_properties' in data:
+-                        sp = data['section_properties']
+-                        sp.setdefault('E', 4700 * np.sqrt(sp.get('fc', 20)))
+-                        sp.setdefault('I', sp.get('B', 0.2) * (sp.get('H', 0.4) ** 3) / 12.0)
+-                        sp.setdefault('A', sp.get('B', 0.2) * sp.get('H', 0.4))
+-                        self.section_properties = sp
+-                    self.current_file_path = file_name
+-                    self.default_save_dir = os.path.dirname(file_name)
+-                    self.persist_save_dir()
+-                    self.update_cantilever_button_state()
+-                    self.update_fixed_support_button_state()
+-                    self.run_vba_analysis_engine()
+-                    self.update_ui()
+-                    self.update_title()
+-                    QMessageBox.information(self, "Success", f"Project loaded successfully from {file_name}")
+-            except Exception as e:
+-                QMessageBox.critical(self, "Error", f"Failed to load file:\n{str(e)}")
++            self._load_project_file(file_name)
+ 
+     def file_save(self):
+         if not self.current_file_path:
+@@ -634,6 +705,7 @@ class StructuralAppUI(QMainWindow):
+             }
+             with open(file_name, 'w', encoding='utf-8') as f:
+                 json.dump(data, f, indent=4)
++            self.add_to_recent_files(file_name)
+             self.update_title()
+             QMessageBox.information(self, "Success", f"Project saved successfully to:\n{file_name}")
+         except Exception as e:
